@@ -1,0 +1,174 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var errBoom = errors.New("boom")
+
+func ok(v int)? int { return v }
+func okb(v bool)? bool { return v }
+func key(k string)? string { return k }
+
+type Point struct{ X, Y int }
+
+type S struct{ n int }
+
+func getS()? *S { return &S{n: 1} }
+func (s *S) Inc()? *S {
+	s.n++
+	return s
+}
+func (s *S) Fail()? *S { return nil, errBoom }
+
+func two()? string {
+	return fmt.Sprint(ok(1)?, ok(2)?)
+}
+
+func nested()? int {
+	return ok(ok(ok(3)?)?)?
+}
+
+func chained()? int {
+	return getS()?.Inc()?.Inc()?.n
+}
+
+func chainedFail()? int {
+	return getS()?.Fail()?.Inc()?.n
+}
+
+func index()? int {
+	arr := []int{10, 20, 30}
+	return arr[ok(2)?]
+}
+
+func mapAssign()? map[string]int {
+	m := map[string]int{}
+	m[key("a")?] = ok(9)?
+	return m
+}
+
+func literal()? Point {
+	p := Point{X: ok(1)?, Y: ok(2)?}
+	return p
+}
+
+func literalReturn()? Point {
+	return Point{X: ok(3)?, Y: 4}
+}
+
+func sliceLit()? []int {
+	return []int{ok(1)?, ok(2)?, 3}
+}
+
+func unary()? (int, bool) {
+	neg := -ok(5)?
+	nb := !okb(true)?
+	return neg, nb
+}
+
+func binary()? int {
+	sum := ok(1)? + ok(2)?*ok(3)?
+	return sum
+}
+
+func ifHeader()? string {
+	out := ""
+	if v := ok(1)?; v > 0 {
+		out += "a"
+	}
+	if ok(2)? == 2 {
+		out += "b"
+	}
+	switch ok(3)? {
+	case 3:
+		out += "c"
+	}
+	switch v := ok(4)?; {
+	case v == 4:
+		out += "d"
+	}
+	return out
+}
+
+func typeAssert()? int {
+	var f any = func() (int, error) { return 11, nil }
+	return f.(func() (int, error))()?
+}
+
+func conv()? string {
+	n := strconv.Atoi("12")?
+	return strconv.Itoa(n) + string(rune('a'+ok(1)?))
+}
+
+func argsOfCall()? string {
+	return fmt.Sprintf("%d-%d-%s", ok(1)?, len([]int{ok(2)?, 0}), key("z")?)
+}
+
+func varHoist()? int {
+	var x = ok(1)? + 1
+	return x
+}
+
+func compound()? int {
+	x := 1
+	x += ok(2)?
+	x *= ok(3)?
+	return x
+}
+
+func main() {
+	s, err := two()
+	expect("two", sp(s, err), "1 2 <nil>")
+	v, err := nested()
+	expect("nested", sp(v, err), "3 <nil>")
+	v, err = chained()
+	expect("chained", sp(v, err), "3 <nil>")
+	v, err = chainedFail()
+	expect("chained fail", sp(v, err), "0 boom")
+	v, err = index()
+	expect("index", sp(v, err), "30 <nil>")
+	m, err := mapAssign()
+	expect("map assign", sp(m, err), "map[a:9] <nil>")
+	p, err := literal()
+	expect("literal", sp(p, err), "{1 2} <nil>")
+	p, err = literalReturn()
+	expect("literal return", sp(p, err), "{3 4} <nil>")
+	sl, err := sliceLit()
+	expect("slice literal", sp(sl, err), "[1 2 3] <nil>")
+	n, b, err := unary()
+	expect("unary", sp(n, b, err), "-5 false <nil>")
+	v, err = binary()
+	expect("binary", sp(v, err), "7 <nil>")
+	s, err = ifHeader()
+	expect("headers", sp(s, err), "abcd <nil>")
+	v, err = typeAssert()
+	expect("type assert", sp(v, err), "11 <nil>")
+	s, err = conv()
+	expect("conv", sp(s, err), "12b <nil>")
+	s, err = argsOfCall()
+	expect("args", sp(s, err), "1-2-z <nil>")
+	v, err = varHoist()
+	expect("var hoist", sp(v, err), "2 <nil>")
+	v, err = compound()
+	expect("compound", sp(v, err), "9 <nil>")
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

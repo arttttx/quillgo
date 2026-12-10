@@ -1,0 +1,23 @@
+# сборка
+/qgo
+/qgo.exe
+*.vsix
+editors/vscode/node_modules/
+editors/vscode/dist/
+
+# вывод `qgo gen` (сгенерированный код не хранится: сборка идёт через overlay)
+*.qgo.go
+*_qgo_*.go
+!transpile/testdata/**
+
+# временные заглушки `qgo mod tidy` (на случай аварийного завершения)
+zz_qgo_tidy_*.go
+
+# локальные настройки редактора (содержат пути машины)
+.vscode/
+
+# ОС
+.DS_Store
+
+# временные export data для site/build-wasm.sh
+cmd/qgo-wasm/exports/

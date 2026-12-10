@@ -1,0 +1,105 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var errEmpty = errors.New("empty")
+
+func First[T any](xs []T)? T {
+	if len(xs) == 0 {
+		errEmpty?
+	}
+	return xs[0]
+}
+
+type Stack[T any] struct{ items []T }
+
+func (s *Stack[T]) Push(v T) { s.items = append(s.items, v) }
+
+func (s *Stack[T]) Pop()? T {
+	if len(s.items) == 0 {
+		errEmpty?
+	}
+	v := s.items[len(s.items)-1]
+	s.items = s.items[:len(s.items)-1]
+	return v
+}
+
+func Map[T, U any](xs []T, f func(T)? U)? []U {
+	out := make([]U, 0, len(xs))
+	for _, x := range xs {
+		out = append(out, f(x)?)
+	}
+	return out
+}
+
+type Number interface{ ~int | ~int64 | ~float64 }
+
+func Sum[N Number](xs ...N)? N {
+	if len(xs) == 0 {
+		errEmpty?
+	}
+	var s N
+	for _, x := range xs {
+		s += x
+	}
+	return s
+}
+
+type Pair[K comparable, V any] struct {
+	K K
+	V V
+}
+
+func MakePair[K comparable, V any](k K, v V)? Pair[K, V] {
+	return Pair[K, V]{k, v}
+}
+
+func use()? string {
+	s := &Stack[string]{}
+	s.Push("x")
+	a := s.Pop()?
+	n := First([]int{4, 5})?
+	strs := Map([]string{"1", "2"}, func(s string)? int { return strconv.Atoi(s)? })?
+	sum := Sum(1.5, 2.5)?
+	p := MakePair("k", 1)?
+	return sp(a, n, strs, sum, p)
+}
+
+func main() {
+	s, err := use()
+	expect("use", sp(s, err), "x 4 [1 2] 4 {k 1} <nil>")
+
+	_, err = First[string](nil)
+	expect("first empty", err, errEmpty)
+	st := &Stack[*int]{}
+	p, err := st.Pop()
+	expect("pop empty", p == nil && err == errEmpty, true)
+
+	_, err = Map([]string{"1", "x"}, func(s string)? int { return strconv.Atoi(s)? })
+	expect("map err", err != nil, true)
+
+	z, err := Sum[int]()
+	expect("sum empty", sp(z, err), "0 empty")
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

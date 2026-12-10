@@ -1,0 +1,98 @@
+// Package domain — модели и доменные ошибки, общие для всех слоёв.
+package domain
+
+import (
+	"errors"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Доменные ошибки. Слои ниже оборачивают их (%w), HTTP-слой сопоставляет
+// через errors.Is / errors.As — один раз, в одном месте.
+var (
+	ErrNotFound   = errors.New("not found")
+	ErrConflict   = errors.New("conflict")
+	ErrValidation = errors.New("validation failed")
+)
+
+// ValidationError — ошибки валидации по полям. errors.Is(err, ErrValidation) == true.
+type ValidationError struct {
+	Fields map[string]string
+}
+
+// Invalid — ошибка валидации одного поля.
+func Invalid(field, msg string) *ValidationError {
+	return &ValidationError{Fields: map[string]string{field: msg}}
+}
+
+// Add добавляет ошибку поля (первая ошибка поля побеждает).
+func (e *ValidationError) Add(field, msg string) {
+	if e.Fields == nil {
+		e.Fields = map[string]string{}
+	}
+	if _, ok := e.Fields[field]; !ok {
+		e.Fields[field] = msg
+	}
+}
+
+// Err возвращает nil, если ошибок нет. Именно nil-интерфейс, а не (*ValidationError)(nil).
+func (e *ValidationError) Err() error {
+	if len(e.Fields) == 0 {
+		return nil
+	}
+	return e
+}
+
+func (e *ValidationError) Error() string {
+	keys := make([]string, 0, len(e.Fields))
+	for k := range e.Fields {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, len(keys))
+	for i, k := range keys {
+		parts[i] = k + ": " + e.Fields[k]
+	}
+	return "validation failed: " + strings.Join(parts, "; ")
+}
+
+func (e *ValidationError) Unwrap() error { return ErrValidation }
+
+// Book — книга с агрегатом рейтинга.
+type Book struct {
+	ID          int64     `json:"id"`
+	Title       string    `json:"title"`
+	Author      string    `json:"author"`
+	ISBN        string    `json:"isbn"`
+	Year        int       `json:"year"`
+	RatingAvg   float64   `json:"rating_avg"`
+	RatingCount int       `json:"rating_count"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// Review — отзыв о книге.
+type Review struct {
+	ID        int64     `json:"id"`
+	BookID    int64     `json:"book_id"`
+	Rating    int       `json:"rating"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// BookFilter — фильтр и пагинация списка книг.
+type BookFilter struct {
+	Author    string
+	Query     string // подстрока в названии
+	MinRating float64
+	Limit     int
+	Offset    int
+}
+
+// Page — страница результатов.
+type Page[T any] struct {
+	Items  []T `json:"items"`
+	Total  int `json:"total"`
+	Limit  int `json:"limit"`
+	Offset int `json:"offset"`
+}

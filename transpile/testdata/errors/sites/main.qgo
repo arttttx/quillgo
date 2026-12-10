@@ -1,0 +1,25 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+)
+
+func twoInts() (int, int)       { return 1, 2 }
+func void()                     {}
+func pair() (int, int, error)   { return 1, 2, nil }
+func str() string               { return "" }
+
+func f()? (int, int) {
+	a := twoInts()? // ERROR "last result of twoInts\(\) to be an error, but it returns \(int, int\)"
+	s := str()? // ERROR "\? requires an error value, but str\(\) has type string"
+	void()? // ERROR "void\(\) \(no value\) used with \?"
+	fmt.Println(pair()?) // ERROR "pair\(\)\? returns 2 values; use it in an assignment"
+	fmt.Println(os.Remove("x")?) // ERROR "returns only an error, so it has no value"
+	b, c := strconv.Atoi("1")? // ERROR "assignment mismatch: 2 variables but strconv.Atoi\(\"1\"\)\? returns 1 value"
+	_, _, _, _ = a, s, b, c
+	return strconv.Atoi("1")? // ERROR "strconv.Atoi\(\"1\"\)\? returns 1 value, but the function returns 2 values"
+}
+
+func main() {}

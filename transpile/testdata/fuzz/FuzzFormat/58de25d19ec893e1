@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("package p\nfunc f()? { g()?\n{ ;GXXX:} }\n")

@@ -1,0 +1,12 @@
+package main
+
+import (
+	"log/slog"
+	"os"
+)
+
+func main()? {
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	data := os.ReadFile("x")?
+	log.Info("read", "n", len(data))
+}

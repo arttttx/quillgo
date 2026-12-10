@@ -1,0 +1,149 @@
+package httpapi_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"bookshelf/internal/httpapi"
+	"bookshelf/internal/service"
+	"bookshelf/internal/store"
+)
+
+func newServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "api.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	h := httpapi.New(service.New(st), st, log, httpapi.Options{RequestTimeout: 5 * time.Second, MaxBodyBytes: 1024})
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+type response struct {
+	status int
+	header http.Header
+	body   map[string]any
+}
+
+func call(t *testing.T, srv *httptest.Server, method, path, body string) response {
+	t.Helper()
+	req, err := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out := response{status: resp.StatusCode, header: resp.Header}
+	data, _ := io.ReadAll(resp.Body)
+	if len(data) > 0 {
+		_ = json.Unmarshal(data, &out.body)
+	}
+	return out
+}
+
+const dune = `{"title":"Dune","author":"Frank Herbert","isbn":"978-0441013593","year":1965}`
+
+func TestAPI(t *testing.T) {
+	srv := newServer(t)
+	if r := call(t, srv, "POST", "/books", dune); r.status != http.StatusCreated || r.header.Get("Location") != "/books/1" {
+		t.Fatalf("create: %d %v", r.status, r.body)
+	}
+	call(t, srv, "POST", "/books", `{"title":"Neuromancer","author":"William Gibson","isbn":"9780441569595","year":1984}`)
+
+	cases := []struct {
+		name, method, path, body string
+		status                   int
+		check                    func(t *testing.T, body map[string]any)
+	}{
+		{"get", "GET", "/books/1", "", 200, func(t *testing.T, b map[string]any) {
+			if b["title"] != "Dune" || b["isbn"] != "9780441013593" {
+				t.Errorf("body: %v", b)
+			}
+		}},
+		{"not found", "GET", "/books/999", "", 404, func(t *testing.T, b map[string]any) {
+			if b["type"] != "/problems/not-found" || b["request_id"] == "" {
+				t.Errorf("problem: %v", b)
+			}
+		}},
+		{"bad id", "GET", "/books/abc", "", 400, func(t *testing.T, b map[string]any) {
+			if errs, _ := b["errors"].(map[string]any); errs["id"] == nil {
+				t.Errorf("want id field error: %v", b)
+			}
+		}},
+		{"duplicate isbn", "POST", "/books", dune, 409, nil},
+		{"validation", "POST", "/books", `{"title":"","author":"","isbn":"1","year":1}`, 400, func(t *testing.T, b map[string]any) {
+			if errs, _ := b["errors"].(map[string]any); len(errs) != 4 {
+				t.Errorf("want 4 field errors: %v", b)
+			}
+		}},
+		{"unknown field", "POST", "/books", `{"title":"X","oops":1}`, 400, nil},
+		{"trailing data", "POST", "/books", dune + `{}`, 400, nil},
+		{"too large", "POST", "/books", `{"title":"` + strings.Repeat("x", 2000) + `"}`, 413, nil},
+		{"filter by author", "GET", "/books?author=William%20Gibson", "", 200, func(t *testing.T, b map[string]any) {
+			if b["total"] != float64(1) {
+				t.Errorf("filter: %v", b)
+			}
+		}},
+		{"search title", "GET", "/books?q=dun&limit=1", "", 200, func(t *testing.T, b map[string]any) {
+			items, _ := b["items"].([]any)
+			if b["total"] != float64(1) || len(items) != 1 {
+				t.Errorf("search: %v", b)
+			}
+		}},
+		{"bad limit", "GET", "/books?limit=1000", "", 400, nil},
+		{"bad query int", "GET", "/books?offset=x", "", 400, nil},
+		{"review", "POST", "/books/1/reviews", `{"rating":5,"body":"Classic"}`, 201, nil},
+		{"review 2", "POST", "/books/1/reviews", `{"rating":2,"body":"Too long"}`, 201, nil},
+		{"rating aggregate", "GET", "/books/1", "", 200, func(t *testing.T, b map[string]any) {
+			if b["rating_avg"] != 3.5 || b["rating_count"] != float64(2) {
+				t.Errorf("rating: %v", b)
+			}
+		}},
+		{"min rating", "GET", "/books?min_rating=3", "", 200, func(t *testing.T, b map[string]any) {
+			if b["total"] != float64(1) {
+				t.Errorf("min_rating: %v", b)
+			}
+		}},
+		{"review invalid", "POST", "/books/1/reviews", `{"rating":9,"body":""}`, 400, nil},
+		{"review missing book", "POST", "/books/42/reviews", `{"rating":4,"body":"?"}`, 404, nil},
+		{"list reviews", "GET", "/books/1/reviews", "", 200, nil},
+		{"update", "PUT", "/books/2", `{"title":"Neuromancer (rev.)","author":"William Gibson","isbn":"9780441569595","year":1984}`, 200, nil},
+		{"update conflict", "PUT", "/books/2", dune, 409, nil},
+		{"delete", "DELETE", "/books/2", "", 204, nil},
+		{"delete again", "DELETE", "/books/2", "", 404, nil},
+		{"health", "GET", "/healthz", "", 200, nil},
+		{"ready", "GET", "/readyz", "", 200, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := call(t, srv, c.method, c.path, c.body)
+			if r.status != c.status {
+				t.Fatalf("status = %d, want %d; body %v", r.status, c.status, r.body)
+			}
+			if r.header.Get("X-Request-ID") == "" {
+				t.Error("missing X-Request-ID")
+			}
+			if c.status >= 400 && r.header.Get("Content-Type") != "application/problem+json" {
+				t.Errorf("content type %q", r.header.Get("Content-Type"))
+			}
+			if c.check != nil {
+				c.check(t, r.body)
+			}
+		})
+	}
+}

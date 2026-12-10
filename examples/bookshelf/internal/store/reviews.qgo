@@ -1,0 +1,57 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"bookshelf/internal/domain"
+)
+
+// InsertReview добавляет отзыв (агрегат рейтинга обновляет AddRating — в той же транзакции).
+func (q *Queries) InsertReview(ctx context.Context, r domain.Review)? int64 {
+	res := q.db.ExecContext(ctx, `INSERT INTO reviews (book_id, rating, body) VALUES (?, ?, ?)`,
+		r.BookID, r.Rating, r.Body)? "insert review"
+	return res.LastInsertId()?
+}
+
+// AddRating учитывает оценку в агрегате книги.
+func (q *Queries) AddRating(ctx context.Context, bookID int64, rating int)? {
+	res := q.db.ExecContext(ctx,
+		`UPDATE books SET rating_sum = rating_sum + ?, rating_count = rating_count + 1 WHERE id = ?`,
+		rating, bookID)? "update rating"
+	if res.RowsAffected()? == 0 {
+		notFound("book", bookID)?
+	}
+}
+
+func scanReview(row rowScanner)? domain.Review {
+	var r domain.Review
+	var created string
+	row.Scan(&r.ID, &r.BookID, &r.Rating, &r.Body, &created)?
+	r.CreatedAt = time.Parse(time.RFC3339Nano, created)? "parse created_at"
+	return r
+}
+
+// GetReview возвращает отзыв или ошибку с domain.ErrNotFound.
+func (q *Queries) GetReview(ctx context.Context, id int64)? domain.Review {
+	row := q.db.QueryRowContext(ctx, `SELECT id, book_id, rating, body, created_at FROM reviews WHERE id = ?`, id)
+	return scanReview(row)? {
+	sql.ErrNoRows:
+		return domain.Review{}, notFound("review", id)
+	}
+}
+
+// ListReviews — отзывы книги, новые первыми.
+func (q *Queries) ListReviews(ctx context.Context, bookID int64, limit int)? []domain.Review {
+	rows := q.db.QueryContext(ctx,
+		`SELECT id, book_id, rating, body, created_at FROM reviews WHERE book_id = ? ORDER BY id DESC LIMIT ?`,
+		bookID, limit)? "list reviews"
+	defer rows.Close()
+	out := []domain.Review{}
+	for rows.Next() {
+		out = append(out, scanReview(rows)?)
+	}
+	rows.Err()? "list reviews"
+	return out
+}

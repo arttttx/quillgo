@@ -1,0 +1,108 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var errNotFound = errors.New("not found")
+
+type Store interface {
+	Get(id int)? string
+	Put(id int, v string)?
+	Len() int
+}
+
+type memStore struct{ m map[int]string }
+
+func (s *memStore) Get(id int)? string {
+	v, ok := s.m[id]
+	if !ok {
+		errNotFound?
+	}
+	return v
+}
+
+func (s *memStore) Put(id int, v string)? {
+	s.m[id] = v
+}
+
+func (s *memStore) Len() int { return len(s.m) }
+
+type Handler struct {
+	Name string
+	Do   func(int)? string
+}
+
+type Parser func(string)? int
+
+func mk()? func() int {
+	return func() int { return 42 }
+}
+
+func gen()? <-chan int {
+	ch := make(chan int, 1)
+	ch <- 7
+	close(ch)
+	return ch
+}
+
+func viaIface(s Store)? string {
+	s.Put(1, "one")?
+	v := s.Get(1)?
+	get := s.Get
+	w := get(1)?
+	return v + "/" + w
+}
+
+func anonStruct()? struct{ A, B int } {
+	return struct{ A, B int }{1, 2}
+}
+
+func main() {
+	var s Store = &memStore{m: map[int]string{}}
+	v, err := viaIface(s)
+	expect("iface", sp(v, err), "one/one <nil>")
+	_, err = s.Get(99)
+	expect("iface miss", err, errNotFound)
+
+	h := Handler{Name: "h", Do: func(i int)? string {
+		if i < 0 {
+			errNotFound?
+		}
+		return fmt.Sprint(i)
+	}}
+	r, err := h.Do(3)
+	expect("field func", sp(r, err), "3 <nil>")
+	_, err = h.Do(-1)
+	expect("field func err", err, errNotFound)
+
+	var p Parser = func(s string)? int { return len(s) }
+	n, err := p("abc")
+	expect("parser type", sp(n, err), "3 <nil>")
+
+	f, err := mk()
+	expect("func result", sp(f(), err), "42 <nil>")
+	ch, err := gen()
+	expect("chan result", sp(<-ch, err), "7 <nil>")
+	as, err := anonStruct()
+	expect("anon struct", sp(as, err), "{1 2} <nil>")
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

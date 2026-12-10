@@ -1,0 +1,353 @@
+{
+  "name": "quillgo",
+  "displayName": "QuillGo",
+  "description": "QuillGo (.qgo, Go with a Rust-style `?` operator): language server (gopls proxy) with hover, completion, navigation, rename, formatting and diagnostics; highlighting, snippets, generated/backported Go previews.",
+  "version": "0.5.0",
+  "publisher": "quillgo",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Linters"
+  ],
+  "keywords": [
+    "go",
+    "golang",
+    "qgo",
+    "quillgo",
+    "error handling"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/*.qgo",
+    "onLanguage:qgo",
+    "onLanguage:go"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "qgo",
+        "aliases": [
+          "QuillGo",
+          "qgo"
+        ],
+        "extensions": [
+          ".qgo"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "qgo",
+        "scopeName": "source.qgo",
+        "path": "./syntaxes/qgo.tmLanguage.json"
+      },
+      {
+        "scopeName": "source.qgo.injection-go",
+        "path": "./syntaxes/qgo-in-go.injection.json",
+        "injectTo": [
+          "source.go"
+        ]
+      }
+    ],
+    "snippets": [
+      {
+        "language": "qgo",
+        "path": "./snippets/qgo.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "qgo.generate",
+        "title": "Generate Go",
+        "category": "QuillGo"
+      },
+      {
+        "command": "qgo.showGenerated",
+        "title": "Show generated Go",
+        "category": "QuillGo",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "qgo.backportPreview",
+        "title": "Backport to Go (preview)",
+        "category": "QuillGo",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "qgo.backportWrite",
+        "title": "Backport to Go (write file)",
+        "category": "QuillGo"
+      },
+      {
+        "command": "qgo.run",
+        "title": "Run package",
+        "category": "QuillGo",
+        "icon": "$(play)"
+      },
+      {
+        "command": "qgo.test",
+        "title": "Test package",
+        "category": "QuillGo",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "qgo.restartLanguageServer",
+        "title": "Restart language server",
+        "category": "QuillGo"
+      },
+      {
+        "command": "qgo.portPreview",
+        "title": "Port to QuillGo (preview)",
+        "category": "QuillGo",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "qgo.portWrite",
+        "title": "Port to QuillGo (write)",
+        "category": "QuillGo"
+      },
+      {
+        "command": "qgo.portPackage",
+        "title": "Port package to QuillGo",
+        "category": "QuillGo"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "qgo.generate",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file"
+        },
+        {
+          "command": "qgo.showGenerated",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file"
+        },
+        {
+          "command": "qgo.backportPreview",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file"
+        },
+        {
+          "command": "qgo.backportWrite",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file"
+        },
+        {
+          "command": "qgo.run",
+          "when": "editorLangId == qgo && resourceScheme == file"
+        },
+        {
+          "command": "qgo.test",
+          "when": "editorLangId == qgo && resourceScheme == file"
+        },
+        {
+          "command": "qgo.restartLanguageServer",
+          "when": "qgo.lspActive || editorLangId == qgo"
+        },
+        {
+          "command": "qgo.portPreview",
+          "when": "resourceLangId == go && qgo.portable && resourceScheme == file"
+        },
+        {
+          "command": "qgo.portWrite",
+          "when": "resourceLangId == go && qgo.portable && resourceScheme == file"
+        },
+        {
+          "command": "qgo.portPackage",
+          "when": "resourceScheme == file && (resourceLangId == go || resourceLangId == qgo)"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "qgo.showGenerated",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file",
+          "group": "navigation@1"
+        },
+        {
+          "command": "qgo.run",
+          "when": "editorLangId == qgo && resourceScheme == file",
+          "group": "navigation@2"
+        },
+        {
+          "command": "qgo.portPreview",
+          "when": "resourceLangId == go && qgo.portable && resourceScheme == file",
+          "group": "qgo@1"
+        },
+        {
+          "command": "qgo.portWrite",
+          "when": "resourceLangId == go && qgo.portable && resourceScheme == file",
+          "group": "qgo@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "qgo.generate",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file",
+          "group": "qgo@1"
+        },
+        {
+          "command": "qgo.showGenerated",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file",
+          "group": "qgo@2"
+        },
+        {
+          "command": "qgo.backportPreview",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file",
+          "group": "qgo@3"
+        },
+        {
+          "command": "qgo.backportWrite",
+          "when": "editorLangId == qgo && resourceExtname == .qgo && resourceScheme == file",
+          "group": "qgo@4"
+        },
+        {
+          "command": "qgo.run",
+          "when": "editorLangId == qgo && resourceScheme == file",
+          "group": "qgo@5"
+        },
+        {
+          "command": "qgo.test",
+          "when": "editorLangId == qgo && resourceScheme == file",
+          "group": "qgo@6"
+        },
+        {
+          "command": "qgo.portPreview",
+          "when": "resourceLangId == go && qgo.portable && resourceScheme == file",
+          "group": "qgo@7"
+        },
+        {
+          "command": "qgo.portWrite",
+          "when": "resourceLangId == go && qgo.portable && resourceScheme == file",
+          "group": "qgo@8"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "qgo.run",
+          "when": "explorerResourceIsFolder || resourceExtname == .qgo",
+          "group": "qgo@1"
+        },
+        {
+          "command": "qgo.test",
+          "when": "explorerResourceIsFolder || resourceExtname == .qgo",
+          "group": "qgo@2"
+        },
+        {
+          "command": "qgo.portPackage",
+          "when": "explorerResourceIsFolder || resourceExtname == .go",
+          "group": "qgo@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "QuillGo",
+      "properties": {
+        "qgo.lsp.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use the QuillGo language server (`qgo lsp`, a gopls proxy) for diagnostics, hover, completion, navigation, rename and formatting. Disable to fall back to CLI mode (`qgo check -stdin` diagnostics, `qgo fmt -stdin` formatting)."
+        },
+        "qgo.goplsPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "gopls binary used by `qgo lsp`. Empty: PATH, then $(go env GOPATH)/bin/gopls. Never add -tags=qgo to your global gopls settings; qgo lsp injects it for its own gopls."
+        },
+        "qgo.path": {
+          "type": "string",
+          "default": "qgo",
+          "scope": "machine-overridable",
+          "description": "Path to the qgo binary (install with `go install ./cmd/qgo` from the QuillGo repo)."
+        },
+        "qgo.useGoRun": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use qgo built from the QuillGo repo sources (`go build ./cmd/qgo` into the extension storage, re-checked at most every 30 s; cheap thanks to the go build cache) instead of `qgo.path`."
+        },
+        "qgo.repoRoot": {
+          "type": "string",
+          "default": "",
+          "description": "QuillGo repository root (the directory containing cmd/qgo), used by `qgo.useGoRun`. Empty: search upward from the file, then the workspace folders. Supports ${workspaceFolder}."
+        },
+        "qgo.goPath": {
+          "type": "string",
+          "default": "go",
+          "scope": "machine-overridable",
+          "description": "The `go` binary used to build qgo when `qgo.useGoRun` is enabled."
+        },
+        "qgo.diagnostics.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "CLI mode only (qgo.lsp.enable off or the server failed): run `qgo check -stdin` on open/save and report the package's errors. In LSP mode diagnostics come from the language server."
+        },
+        "qgo.diagnostics.onChangeDelay": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "CLI mode only: if > 0, also re-check while typing, this many ms after the last edit (0 = only on open/save)."
+        },
+        "qgo.backport.style": {
+          "type": "string",
+          "default": "",
+          "description": "Style for `qgo backport` (-style): elegant, compact, classic, or a path to a JSON style. Empty: qgo uses .qgo-style.json (package dir up to the module root) or elegant.",
+          "examples": [
+            "elegant",
+            "compact",
+            "classic",
+            "./.qgo-style.json"
+          ]
+        },
+        "qgo.port.mainPanic": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Pass `-main=panic` to `qgo port`: `log.Fatal(err)` in `main`/`init` is also converted (to `func main()?`). **Changes behaviour**: on error the program panics (stack trace, exit code 2) instead of logging and exiting with code 1, and deferred functions run."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[qgo]": {
+        "editor.insertSpaces": false,
+        "editor.tabSize": 4,
+        "editor.detectIndentation": false,
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "quillgo.quillgo"
+      }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          ".qgo-style.json",
+          "*.qgo-style.json"
+        ],
+        "url": "./schemas/qgo-style.schema.json"
+      }
+    ]
+  },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.30.1",
+    "@types/node": "18.19.68",
+    "@types/vscode": "1.85.0",
+    "esbuild": "0.25.0",
+    "eslint": "9.30.1",
+    "globals": "15.14.0",
+    "typescript": "5.7.2",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.2.0"
+  },
+  "scripts": {
+    "build": "esbuild extension.js --bundle --platform=node --format=cjs --target=node18 --external:vscode --outfile=dist/extension.js --minify --sourcemap=external",
+    "watch": "npm run build -- --watch",
+    "lint": "eslint .",
+    "typecheck": "tsc -p jsconfig.json",
+    "test": "node --test test/",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license"
+  }
+}

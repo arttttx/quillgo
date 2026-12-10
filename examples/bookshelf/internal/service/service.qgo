@@ -1,0 +1,147 @@
+// Package service — бизнес-логика: нормализация, валидация, транзакции.
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+	"unicode"
+
+	"bookshelf/internal/domain"
+	"bookshelf/internal/store"
+)
+
+const (
+	DefaultLimit = 20
+	MaxLimit     = 100
+)
+
+// Service — сценарии над хранилищем.
+type Service struct {
+	store *store.Store
+	now   func() time.Time
+}
+
+// New создаёт сервис.
+func New(st *store.Store) *Service {
+	return &Service{store: st, now: time.Now}
+}
+
+func normalizeBook(b *domain.Book) {
+	b.Title = strings.TrimSpace(b.Title)
+	b.Author = strings.TrimSpace(b.Author)
+	b.ISBN = strings.ReplaceAll(strings.TrimSpace(b.ISBN), "-", "")
+}
+
+func (s *Service) validateBook(b domain.Book) error {
+	var v domain.ValidationError
+	if b.Title == "" {
+		v.Add("title", "is required")
+	} else if len(b.Title) > 300 {
+		v.Add("title", "must be at most 300 characters")
+	}
+	if b.Author == "" {
+		v.Add("author", "is required")
+	}
+	if !validISBN(b.ISBN) {
+		v.Add("isbn", "must contain 10 or 13 digits")
+	}
+	if b.Year < 1450 || b.Year > s.now().Year()+1 {
+		v.Add("year", fmt.Sprintf("must be between 1450 and %d", s.now().Year()+1))
+	}
+	return v.Err()
+}
+
+func validISBN(isbn string) bool {
+	if len(isbn) != 10 && len(isbn) != 13 {
+		return false
+	}
+	for i, r := range isbn {
+		if !unicode.IsDigit(r) && !(r == 'X' && i == 9 && len(isbn) == 10) {
+			return false
+		}
+	}
+	return true
+}
+
+// CreateBook создаёт книгу и возвращает её сохранённое состояние.
+func (s *Service) CreateBook(ctx context.Context, b domain.Book)? domain.Book {
+	normalizeBook(&b)
+	s.validateBook(b)?
+	id := s.store.CreateBook(ctx, b)? {
+	domain.ErrConflict:
+		return domain.Book{}, fmt.Errorf("%w: a book with ISBN %s already exists", domain.ErrConflict, b.ISBN)
+	}
+	return s.store.GetBook(ctx, id)?
+}
+
+// GetBook возвращает книгу.
+func (s *Service) GetBook(ctx context.Context, id int64)? domain.Book {
+	return s.store.GetBook(ctx, id)?
+}
+
+// UpdateBook заменяет поля книги.
+func (s *Service) UpdateBook(ctx context.Context, id int64, b domain.Book)? domain.Book {
+	normalizeBook(&b)
+	s.validateBook(b)?
+	b.ID = id
+	s.store.UpdateBook(ctx, b)? {
+	domain.ErrConflict:
+		return domain.Book{}, fmt.Errorf("%w: a book with ISBN %s already exists", domain.ErrConflict, b.ISBN)
+	}
+	return s.store.GetBook(ctx, id)?
+}
+
+// DeleteBook удаляет книгу и её отзывы.
+func (s *Service) DeleteBook(ctx context.Context, id int64)? {
+	s.store.DeleteBook(ctx, id)?
+}
+
+// ListBooks — список с фильтром; лимит по умолчанию 20, максимум 100.
+func (s *Service) ListBooks(ctx context.Context, f domain.BookFilter)? domain.Page[domain.Book] {
+	var v domain.ValidationError
+	switch {
+	case f.Limit == 0:
+		f.Limit = DefaultLimit
+	case f.Limit < 0 || f.Limit > MaxLimit:
+		v.Add("limit", fmt.Sprintf("must be between 1 and %d", MaxLimit))
+	}
+	if f.Offset < 0 {
+		v.Add("offset", "must not be negative")
+	}
+	if f.MinRating < 0 || f.MinRating > 5 {
+		v.Add("min_rating", "must be between 0 and 5")
+	}
+	v.Err()?
+	f.Author, f.Query = strings.TrimSpace(f.Author), strings.TrimSpace(f.Query)
+	return s.store.ListBooks(ctx, f)?
+}
+
+// AddReview добавляет отзыв и обновляет агрегат рейтинга — атомарно.
+func (s *Service) AddReview(ctx context.Context, bookID int64, r domain.Review)? domain.Review {
+	r.Body = strings.TrimSpace(r.Body)
+	var v domain.ValidationError
+	if r.Rating < 1 || r.Rating > 5 {
+		v.Add("rating", "must be between 1 and 5")
+	}
+	if r.Body == "" {
+		v.Add("body", "is required")
+	}
+	v.Err()?
+	r.BookID = bookID
+
+	var id int64
+	s.store.WithTx(ctx, func(q *store.Queries)? {
+		q.GetBook(ctx, bookID)? // книга должна существовать: иначе ErrNotFound и откат
+		id = q.InsertReview(ctx, r)?
+		q.AddRating(ctx, bookID, r.Rating)?
+	})? "add review"
+	return s.store.GetReview(ctx, id)?
+}
+
+// ListReviews — отзывы существующей книги.
+func (s *Service) ListReviews(ctx context.Context, bookID int64)? []domain.Review {
+	s.store.GetBook(ctx, bookID)?
+	return s.store.ListReviews(ctx, bookID, MaxLimit)?
+}

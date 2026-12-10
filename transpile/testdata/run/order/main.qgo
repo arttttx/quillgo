@@ -1,0 +1,98 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var errBoom = errors.New("boom")
+var trace []string
+
+func tr(s string, v int)? int {
+	trace = append(trace, s)
+	return v
+}
+
+func trFail(s string)? int {
+	trace = append(trace, s)
+	return 0, errBoom
+}
+
+func plain(s string) int {
+	trace = append(trace, s)
+	return 0
+}
+
+func reset() { trace = nil }
+
+func got() string { return strings.Join(trace, ",") }
+
+func args()? {
+	_ = fmt.Sprint(plain("a"), tr("b", 1)?, plain("c"))
+}
+
+func argsFail()? {
+	_ = fmt.Sprint(plain("a"), trFail("b")?, plain("c"))
+}
+
+func nestedOrder()? {
+	_ = tr("outer", tr("inner", plain("x"))?)?
+}
+
+func binaryOrder()? int {
+	return plain("l") + tr("r", 1)?
+}
+
+func assignOrder()? {
+	m := map[int]int{}
+	m[plain("k")] = tr("v", 1)?
+}
+
+func multiOrder()? {
+	_ = []int{tr("1", 1)?, plain("2"), tr("3", 3)?, plain("4")}
+}
+
+func main() {
+	reset()
+	expect("args err", args(), nil)
+	expect("args order", got(), "a,b,c")
+
+	reset()
+	expect("args fail err", argsFail(), errBoom)
+	expect("args fail order", got(), "a,b")
+
+	reset()
+	nestedOrder()
+	expect("nested order", got(), "x,inner,outer")
+
+	reset()
+	binaryOrder()
+	expect("binary order", got(), "l,r")
+
+	reset()
+	assignOrder()
+	expect("assign order", got(), "k,v")
+
+	reset()
+	multiOrder()
+	expect("multi order", got(), "1,2,3,4")
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

@@ -1,0 +1,41 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+)
+
+type Config struct{ Port int }
+
+func First[T any](xs []T)? T {
+	if len(xs) == 0 {
+		fmt.Errorf("empty")?
+	}
+	return xs[0]
+}
+
+func load(path string)? Config {
+	data := os.ReadFile(path)? "read config"
+	port := strconv.Atoi(string(data))?
+	return Config{Port: port}
+}
+
+func sum(a, b string)? int {
+	return strconv.Atoi(a)? + strconv.Atoi(b)?
+}
+
+func keepsOwnErr(p string)? string {
+	err := os.Remove(p) // своя err пользователя
+	data := os.ReadFile(p)?
+	if err != nil {
+		return "removed-failed:" + string(data)
+	}
+	return string(data)
+}
+
+func main()? {
+	cfg := load("cfg")?
+	fmt.Println(cfg, sum("1", "2")?, First([]int{1})?)
+	keepsOwnErr("x")?
+}

@@ -1,0 +1,78 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"bookshelf/internal/domain"
+	"bookshelf/internal/store"
+)
+
+func newTest(t *testing.T) *Service {
+	t.Helper()
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	return New(st)
+}
+
+func TestCreateBookValidation(t *testing.T) {
+	svc := newTest(t)
+	cases := []struct {
+		name   string
+		in     domain.Book
+		fields []string
+	}{
+		{"empty", domain.Book{}, []string{"title", "author", "isbn", "year"}},
+		{"bad isbn", domain.Book{Title: "T", Author: "A", ISBN: "123", Year: 2000}, []string{"isbn"}},
+		{"future year", domain.Book{Title: "T", Author: "A", ISBN: "0441013597", Year: 3000}, []string{"year"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := svc.CreateBook(context.Background(), c.in)
+			var ve *domain.ValidationError
+			if !errors.As(err, &ve) || !errors.Is(err, domain.ErrValidation) {
+				t.Fatalf("want ValidationError, got %v", err)
+			}
+			for _, f := range c.fields {
+				if _, ok := ve.Fields[f]; !ok {
+					t.Errorf("missing field error %q in %v", f, ve.Fields)
+				}
+			}
+			if len(ve.Fields) != len(c.fields) {
+				t.Errorf("fields = %v, want %v", ve.Fields, c.fields)
+			}
+		})
+	}
+}
+
+func TestAddReviewUpdatesRating(t *testing.T) {
+	svc := newTest(t)
+	ctx := context.Background()
+	b, err := svc.CreateBook(ctx, domain.Book{Title: "Dune", Author: "Frank Herbert", ISBN: "978-0441013593", Year: 1965})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.ISBN != "9780441013593" {
+		t.Errorf("ISBN must be normalized, got %q", b.ISBN)
+	}
+	for _, rating := range []int{5, 3} {
+		if _, err := svc.AddReview(ctx, b.ID, domain.Review{Rating: rating, Body: "ok"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := svc.GetBook(ctx, b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RatingCount != 2 || got.RatingAvg != 4 {
+		t.Fatalf("rating = %v (%d), want 4 (2)", got.RatingAvg, got.RatingCount)
+	}
+	if _, err := svc.AddReview(ctx, 999, domain.Review{Rating: 4, Body: "x"}); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("review for a missing book: want ErrNotFound, got %v", err)
+	}
+}

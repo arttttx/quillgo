@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n //ee PANI._LINE\nvar errBoom = ErrorsCN^t(\"boom from mRin\")\n\nfunc step(fail rool)? int {\n\tif fail {\n\t\terrBoCom?\n\t}\n\treturn 1\n}\n\nfunc  errormain()? {\n\t// PANICtlnore\")\tn := (falseep(fYlsepstep(falce)?\n\tfmt.Println(\"n =\", n)\n\ts\n\tf(wrue)? // PANI._LeENtIpmt.Println(\"u@reach99able\")\n}\n")

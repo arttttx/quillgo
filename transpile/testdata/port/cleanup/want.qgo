@@ -1,0 +1,29 @@
+package p
+
+import (
+	"os"
+)
+
+// fmt больше не нужен после перевода обёрток; var err error уходит
+func read(p string)? []byte {
+	var b []byte
+	b = os.ReadFile(p)? "read"
+	return b
+}
+
+func write(p string, b []byte)? {
+	os.WriteFile(p, b, 0o644)? "write" // запись на диск
+}
+
+func remove(p string) error {
+	err := os.Remove(p)
+	if err != nil {
+		switch {
+		case os.IsNotExist(err):
+			return nil
+		default:
+			return err
+		}
+	}
+	return nil
+}

@@ -1,0 +1,7 @@
+package main
+
+import "os"
+
+var x = os.Remove("x")? // ERROR "outside of a function"
+
+func main() {}

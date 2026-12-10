@@ -1,0 +1,60 @@
+// Hoisting и замыкания: вызовы внутри тел замыканий не выносятся, вызов
+// замыкания выносится целиком (порядок слева направо), composite literal
+// функций с `?` не путается с телом функции.
+package main
+
+import (
+	"fmt"
+	"strconv"
+)
+
+var fails int
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var trace []string
+
+func a(k int) int { trace = append(trace, fmt.Sprint("a", k)); return k }
+
+func f(s string)? int { trace = append(trace, "f"+s); return strconv.Atoi(s)? }
+
+func g(x, y int) int { return x + y }
+
+func closureCall()? int {
+	return g(func(k int) int { return a(k) * 2 }(3), f("1")?)
+}
+
+func storedClosure()? func() int {
+	fn, n := func() int { return a(9) }, f("2")?
+	_ = n
+	return fn
+}
+
+func funcLiterals()? int {
+	fs := []func()?{func()? { return nil }}
+	fs[0]()?
+	m := map[string]func()? int{"x": func()? int { return 5 }}
+	return m["x"]()?
+}
+
+func main()? {
+	trace = nil
+	expect("closure call value", closureCall()?, 7)
+	expect("closure call order", trace, []string{"a3", "f1"})
+
+	trace = nil
+	fn := storedClosure()?
+	expect("stored closure not run", trace, []string{"f2"})
+	expect("stored closure later", fn(), 9)
+
+	expect("func literals", funcLiterals()?, 5)
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

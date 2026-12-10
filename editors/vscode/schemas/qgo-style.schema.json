@@ -1,0 +1,84 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "QuillGo backport style",
+  "description": "Style for `qgo backport` (.qgo-style.json in the package directory or above, up to the module root; or `qgo backport -style path.json`). Unset fields are inherited from `extends` (default: elegant). Run `qgo backport -styles` to see the built-ins.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Informational name of the style."
+    },
+    "extends": {
+      "type": "string",
+      "description": "Base style: a built-in (elegant, compact, classic) or a path to another JSON style.",
+      "anyOf": [
+        {
+          "enum": [
+            "elegant",
+            "compact",
+            "classic"
+          ]
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "default": "elegant"
+    },
+    "errName": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "description": "Name of the error variable.",
+      "default": "err"
+    },
+    "inlineIf": {
+      "type": "boolean",
+      "description": "Write calls that return only error as `if err := f(); err != nil {` (false: `err := f()` and a separate `if`)."
+    },
+    "attachIf": {
+      "type": "boolean",
+      "description": "Put `if err != nil` directly under the line that produces the error (false: a blank line between them)."
+    },
+    "blankBefore": {
+      "type": "boolean",
+      "description": "Blank line before an error-handling block (unless it is first in its block)."
+    },
+    "blankAfter": {
+      "type": "boolean",
+      "description": "Blank line after an error-handling block (if code follows)."
+    },
+    "returnDirect": {
+      "type": "boolean",
+      "description": "Write `return f()?` as `return f()`. Shorter, but on error the callee's values are returned instead of zero values."
+    },
+    "wrapFormat": {
+      "type": "string",
+      "description": "fmt.Errorf format for `f()? \"msg\"`: exactly one %s (the message) and one %w (the error).",
+      "pattern": "^(?:(?!%s|%w)[\\s\\S])*(?:%s(?:(?!%s|%w)[\\s\\S])*%w|%w(?:(?!%s|%w)[\\s\\S])*%s)(?:(?!%s|%w)[\\s\\S])*$",
+      "default": "%s: %w"
+    },
+    "sentinelFormat": {
+      "type": "string",
+      "description": "fmt.Errorf format for `f()? ErrX`: two %w, the first is the sentinel, the second the error.",
+      "pattern": "^(?:(?!%w)[\\s\\S])*%w(?:(?!%w)[\\s\\S])*%w(?:(?!%w)[\\s\\S])*$",
+      "default": "%w: %w"
+    },
+    "genericZero": {
+      "enum": [
+        "var",
+        "new"
+      ],
+      "description": "Zero value of a type parameter: `var zero T` (var) or `*new(T)` (new).",
+      "default": "var"
+    },
+    "mainHandler": {
+      "enum": [
+        "panic",
+        "log.Fatal"
+      ],
+      "description": "What `main()?` does with an error.",
+      "default": "panic"
+    }
+  }
+}

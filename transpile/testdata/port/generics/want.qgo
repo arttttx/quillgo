@@ -1,0 +1,40 @@
+package p
+
+import (
+	"errors"
+	"strconv"
+)
+
+var ErrEmpty = errors.New("empty")
+
+// var zero T — нулевое значение параметра типа
+func First[T any](xs []T)? T {
+	var zero T
+	if len(xs) == 0 {
+		return zero, ErrEmpty
+	}
+	return xs[0]
+}
+
+func Map[T, U any](xs []T, f func(T)? U)? []U {
+	out := make([]U, 0, len(xs))
+	for _, x := range xs {
+		u := f(x)?
+		out = append(out, u)
+	}
+	return out
+}
+
+type Parser func(string)? int
+
+func parseAll(ss []string) ([]int, error) {
+	return Map(ss, func(s string)? int {
+		n := strconv.Atoi(s)?
+		return n
+	})
+}
+
+func pick[T any](xs []T, i int)? T {
+	v := First(xs[i:])?
+	return v
+}

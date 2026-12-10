@@ -1,0 +1,11 @@
+**/*.vsix
+**/*.map
+node_modules/**
+.vscode/**
+test/**
+extension.js
+lib/**
+package-lock.json
+.gitignore
+eslint.config.mjs
+jsconfig.json

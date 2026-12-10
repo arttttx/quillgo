@@ -1,0 +1,93 @@
+{
+  "Fallible function": {
+    "prefix": ["func?", "ffn"],
+    "body": [
+      "func ${1:name}(${2:params})? ${3:T} {",
+      "\t${4:v := call()?}",
+      "\treturn ${5:v}",
+      "}"
+    ],
+    "description": "func f(args)? T { ... } — returns (T, error)"
+  },
+  "Fallible function, multiple results": {
+    "prefix": ["func?2", "ffn2"],
+    "body": [
+      "func ${1:name}(${2:params})? (${3:A}, ${4:B}) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "func f(args)? (A, B) { ... } — returns (A, B, error)"
+  },
+  "Fallible function, error only": {
+    "prefix": ["func?e", "ffne"],
+    "body": [
+      "func ${1:name}(${2:params})? {",
+      "\t$0",
+      "}"
+    ],
+    "description": "func f(args)? { ... } — returns error"
+  },
+  "Fallible method": {
+    "prefix": ["meth?", "fmeth"],
+    "body": [
+      "func (${1:r} *${2:Recv}) ${3:Name}(${4:params})? ${5:T} {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Method declared with ?"
+  },
+  "main()?": {
+    "prefix": ["main?", "fmain"],
+    "body": [
+      "func main()? {",
+      "\t$0",
+      "}"
+    ],
+    "description": "func main()? { ... } — errors from ? become panic(err)"
+  },
+  "Fallible func type": {
+    "prefix": ["type?"],
+    "body": ["type ${1:Name} func(${2:params})? ${3:T}"],
+    "description": "type H func(args)? T — a func type returning (T, error)"
+  },
+  "Try with match block": {
+    "prefix": ["?{", "trymatch", "match?"],
+    "body": [
+      "${1:v} := ${2:call()}? {",
+      "\t${3:ErrSentinel}:",
+      "\t\t${4:return ${5:nil}, ${6:err}}",
+      "\tdefault:",
+      "\t\treturn ${7:nil}, err",
+      "}"
+    ],
+    "description": "v := f()? { ErrX: ... default: ... } — errors.Is match; `err` is bound inside"
+  },
+  "Try statement with match block": {
+    "prefix": ["?{s", "trymatchs"],
+    "body": [
+      "${1:call()}? {",
+      "\t${2:ErrSentinel}:",
+      "\t\t${3:return err}",
+      "}"
+    ],
+    "description": "f()? { ErrX: ... } — f returns only error"
+  },
+  "Try with message": {
+    "prefix": ["?\"", "trymsg"],
+    "body": ["${1:v} := ${2:call()}? \"${3:context}\""],
+    "description": "v := f()? \"context\" — wrap as fmt.Errorf(\"context: %w\", err)"
+  },
+  "Try with sentinel": {
+    "prefix": ["?E", "trywrap"],
+    "body": ["${1:v} := ${2:call()}? ${3:ErrSentinel}"],
+    "description": "v := f()? ErrX — wrap with a sentinel (errors.Is matches both)"
+  },
+  "Match arm": {
+    "prefix": ["arm"],
+    "body": [
+      "${1:ErrSentinel}:",
+      "\t${2:return err}"
+    ],
+    "description": "A label inside a ? { } block"
+  }
+}

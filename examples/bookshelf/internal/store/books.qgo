@@ -1,0 +1,106 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"strings"
+	"time"
+
+	"bookshelf/internal/domain"
+)
+
+const bookColumns = `id, title, author, isbn, year, rating_sum, rating_count, created_at`
+
+const getBookSQL = `SELECT ` + bookColumns + ` FROM books WHERE id = ?`
+
+type rowScanner interface{ Scan(dest ...any) error }
+
+func scanBook(row rowScanner)? domain.Book {
+	var b domain.Book
+	var sum int
+	var created string
+	row.Scan(&b.ID, &b.Title, &b.Author, &b.ISBN, &b.Year, &sum, &b.RatingCount, &created)?
+	if b.RatingCount > 0 {
+		b.RatingAvg = float64(sum) / float64(b.RatingCount)
+	}
+	b.CreatedAt = time.Parse(time.RFC3339Nano, created)? "parse created_at"
+	return b
+}
+
+// GetBook возвращает книгу или ошибку с domain.ErrNotFound.
+func (q *Queries) GetBook(ctx context.Context, id int64)? domain.Book {
+	var row *sql.Row
+	if q.getBook != nil {
+		row = q.getBook.QueryRowContext(ctx, id)
+	} else {
+		row = q.db.QueryRowContext(ctx, getBookSQL, id)
+	}
+	return scanBook(row)? {
+	sql.ErrNoRows:
+		return domain.Book{}, notFound("book", id)
+	}
+}
+
+// CreateBook добавляет книгу; дубликат ISBN — domain.ErrConflict.
+func (q *Queries) CreateBook(ctx context.Context, b domain.Book)? int64 {
+	res := conflictOnUnique(q.db.ExecContext(ctx,
+		`INSERT INTO books (title, author, isbn, year) VALUES (?, ?, ?, ?)`,
+		b.Title, b.Author, b.ISBN, b.Year))? "insert book"
+	return res.LastInsertId()?
+}
+
+// UpdateBook обновляет поля книги.
+func (q *Queries) UpdateBook(ctx context.Context, b domain.Book)? {
+	res := conflictOnUnique(q.db.ExecContext(ctx,
+		`UPDATE books SET title = ?, author = ?, isbn = ?, year = ? WHERE id = ?`,
+		b.Title, b.Author, b.ISBN, b.Year, b.ID))? "update book"
+	if res.RowsAffected()? == 0 {
+		notFound("book", b.ID)?
+	}
+}
+
+// DeleteBook удаляет книгу вместе с отзывами (ON DELETE CASCADE).
+func (q *Queries) DeleteBook(ctx context.Context, id int64)? {
+	res := q.db.ExecContext(ctx, `DELETE FROM books WHERE id = ?`, id)? "delete book"
+	if res.RowsAffected()? == 0 {
+		notFound("book", id)?
+	}
+}
+
+// ListBooks — фильтр и пагинация; Total — число записей без учёта страницы.
+func (q *Queries) ListBooks(ctx context.Context, f domain.BookFilter)? domain.Page[domain.Book] {
+	var conds []string
+	var args []any
+	if f.Author != "" {
+		conds = append(conds, `author = ?`)
+		args = append(args, f.Author)
+	}
+	if f.Query != "" {
+		conds = append(conds, `title LIKE ? ESCAPE '\'`)
+		args = append(args, "%"+escapeLike(f.Query)+"%")
+	}
+	if f.MinRating > 0 {
+		conds = append(conds, `rating_count > 0 AND CAST(rating_sum AS REAL) / rating_count >= ?`)
+		args = append(args, f.MinRating)
+	}
+	where := ""
+	if len(conds) > 0 {
+		where = " WHERE " + strings.Join(conds, " AND ")
+	}
+
+	page := domain.Page[domain.Book]{Items: []domain.Book{}, Limit: f.Limit, Offset: f.Offset}
+	q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM books`+where, args...).Scan(&page.Total)? "count books"
+
+	rows := q.db.QueryContext(ctx, `SELECT `+bookColumns+` FROM books`+where+` ORDER BY id LIMIT ? OFFSET ?`,
+		append(args, f.Limit, f.Offset)...)? "list books"
+	defer rows.Close()
+	for rows.Next() {
+		page.Items = append(page.Items, scanBook(rows)?)
+	}
+	rows.Err()? "list books"
+	return page
+}
+
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}

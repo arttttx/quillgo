@@ -1,0 +1,16 @@
+package main
+
+import "os"
+
+var notAnError = 42
+
+func f()? {
+	os.Remove("a")? notAnError // ERROR:18 "\? handler notAnError is not an error \(type int\)"
+	os.Remove("b")? {
+		42: // ERROR "in \? \{ \.\.\. \} label"
+			return nil
+	}
+	os.Remove("c")? undefinedErr // ERROR "undefined: undefinedErr"
+}
+
+func main() {}

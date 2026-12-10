@@ -1,0 +1,64 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"bookshelf/internal/domain"
+)
+
+// problem — тело ошибки по RFC 7807 (application/problem+json).
+type problem struct {
+	Type      string            `json:"type"`
+	Title     string            `json:"title"`
+	Status    int               `json:"status"`
+	Detail    string            `json:"detail,omitempty"`
+	Instance  string            `json:"instance,omitempty"`
+	RequestID string            `json:"request_id,omitempty"`
+	Errors    map[string]string `json:"errors,omitempty"`
+}
+
+// problemFor — центральное сопоставление ошибок со статусами HTTP.
+func problemFor(err error) problem {
+	var ve *domain.ValidationError
+	switch {
+	case errors.As(err, &ve):
+		return problem{Type: "/problems/validation", Title: "Validation failed", Status: http.StatusBadRequest, Errors: ve.Fields}
+	case errors.Is(err, errBadJSON):
+		return problem{Type: "/problems/bad-request", Title: "Malformed request body", Status: http.StatusBadRequest, Detail: err.Error()}
+	case errors.Is(err, errBodyTooLarge):
+		return problem{Type: "/problems/too-large", Title: "Request body too large", Status: http.StatusRequestEntityTooLarge, Detail: err.Error()}
+	case errors.Is(err, domain.ErrNotFound):
+		return problem{Type: "/problems/not-found", Title: "Not found", Status: http.StatusNotFound, Detail: err.Error()}
+	case errors.Is(err, domain.ErrConflict):
+		return problem{Type: "/problems/conflict", Title: "Conflict", Status: http.StatusConflict, Detail: err.Error()}
+	case errors.Is(err, errNotReady):
+		return problem{Type: "/problems/unavailable", Title: "Service unavailable", Status: http.StatusServiceUnavailable}
+	case errors.Is(err, context.DeadlineExceeded):
+		return problem{Type: "/problems/timeout", Title: "Request timed out", Status: http.StatusServiceUnavailable}
+	default:
+		// детали внутренних ошибок клиенту не показываем — только в лог
+		return problem{Type: "/problems/internal", Title: "Internal server error", Status: http.StatusInternalServerError}
+	}
+}
+
+func (a *API) writeError(w http.ResponseWriter, r *http.Request, err error) {
+	p := problemFor(err)
+	p.Instance = r.URL.Path
+	p.RequestID = RequestIDFrom(r.Context())
+	level := slog.LevelInfo
+	if p.Status >= 500 {
+		level = slog.LevelError
+	}
+	a.log.Log(r.Context(), level, "request failed", "request_id", p.RequestID, "status", p.Status, "err", err)
+
+	if rec, ok := w.(*statusRecorder); ok && rec.wrote {
+		return // ответ уже начат (ошибка при кодировании) — остаётся только лог
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(p.Status)
+	_ = json.NewEncoder(w).Encode(p)
+}

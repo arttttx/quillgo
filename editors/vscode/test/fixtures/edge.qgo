@@ -1,0 +1,59 @@
+package main
+
+// is this ok? yes?
+/* block ? comment */
+var s = "what? really?" + `raw ?` + string('?')
+
+func get(id int)? *User {
+	user := database.Get(id)? {
+		sql.ErrNoRows:
+			return nil, ErrUserNotFound
+		case sql.ErrConnDone, sql.ErrTxDone:
+			return nil, fmt.Errorf("db down: %w", err)
+		NewErr(3):
+			if err != nil {
+				log.Println(err)
+			}
+			x := T{Name: "a"}
+			_ = x
+		default:
+			return nil, err
+	}
+	v := load()? pkg.ErrLoad
+	w := load()? NewErr("x")
+	if ok()? {
+		return nil
+	}
+	switch v {
+	default:
+		_ = err
+	}
+	return use(v, w, f()?)
+}
+
+func apply(p func(string)? int, in string)? (int, error) {
+	return p(in)?
+}
+
+func (db *DB) Insert(u User)? {
+	n := 0x1F + 0o644 + 1_000 + 3.5e-2
+	_ = n
+}
+
+func Map[T, U any](xs []T, f func(T)? U)? []U {
+	return nil
+}
+
+func (s *Stack[T]) Pop()? T {
+	return s.top()?
+}
+
+type Store interface {
+	Get(id int)? string
+	Put(k string, v []byte)?
+	io.Reader
+}
+
+func run() {
+	go func() { work()? }()
+}

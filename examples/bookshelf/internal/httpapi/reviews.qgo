@@ -1,0 +1,26 @@
+package httpapi
+
+import (
+	"fmt"
+	"net/http"
+
+	"bookshelf/internal/domain"
+)
+
+type reviewInput struct {
+	Rating int    `json:"rating"`
+	Body   string `json:"body"`
+}
+
+func (a *API) listReviews(w http.ResponseWriter, r *http.Request)? {
+	writeJSON(w, http.StatusOK, a.svc.ListReviews(r.Context(), pathID(r, "id")?)?)?
+}
+
+func (a *API) addReview(w http.ResponseWriter, r *http.Request)? {
+	bookID := pathID(r, "id")?
+	var in reviewInput
+	decodeJSON(r, &in)?
+	rev := a.svc.AddReview(r.Context(), bookID, domain.Review{Rating: in.Rating, Body: in.Body})?
+	w.Header().Set("Location", fmt.Sprintf("/books/%d/reviews/%d", bookID, rev.ID))
+	writeJSON(w, http.StatusCreated, rev)?
+}

@@ -1,0 +1,238 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var errBoom = errors.New("boom")
+
+func ok(v int)? int { return v }
+func check(v int)? int {
+	if v < 0 {
+		errBoom?
+	}
+	return v
+}
+
+func sw(k int)? string {
+	switch k {
+	case 1:
+		v := ok(10)?
+		return fmt.Sprint(v)
+	case 2, 3:
+		check(-1)?
+	default:
+		ok(0)?
+	}
+	return "default"
+}
+
+func typeSwitch(x any)? string {
+	switch v := x.(type) {
+	case int:
+		n := check(v)?
+		return fmt.Sprint("int ", n)
+	case string:
+		return "string " + v
+	}
+	return "other"
+}
+
+func sel(ch chan int)? int {
+	select {
+	case v := <-ch:
+		n := check(v)?
+		return n
+	default:
+		return -100
+	}
+}
+
+func labeled()? int {
+	sum := 0
+outer:
+	for i := 0; i < 5; i++ {
+		for j := 0; j < 5; j++ {
+			if j == 2 {
+				continue outer
+			}
+			if i == 3 {
+				break outer
+			}
+			sum += check(i + j)?
+		}
+	}
+	return sum
+}
+
+// метка перед for/switch, чей заголовок кончается идентификатором:
+// `{` — тело оператора, а не composite literal `xs{...}`
+func labeledRange(xs []int)? int {
+	sum := 0
+outer:
+	for i, x := range xs {
+		_ = i
+		sum += check(x)?
+		mode := x % 2
+	sw:
+		switch mode {
+		case 0:
+			break sw
+		default:
+			continue outer
+		}
+	}
+	return sum
+}
+
+// вызов функционального литерала с ? (qgo fmt: операнд начинается с func)
+func closureCall(fail bool)? int {
+	func() error {
+		if fail {
+			return errBoom
+		}
+		return nil
+	}()?
+	n := func() (int, error) { return 7, nil }()?
+	return n
+}
+
+// тело кончается терминирующим оператором: неявный `return nil` после
+// него был бы недостижим (go vet: unreachable code)
+func untilFail(xs []int)? {
+	i := 0
+	for {
+		check(xs[i])?
+		i++
+		if i == len(xs) {
+			return
+		}
+	}
+}
+
+func allReturn(k int)? {
+	switch {
+	case k > 0:
+		return nil
+	default:
+		check(k)?
+		return
+	}
+}
+
+func breakLoop(xs []int)? {
+	for {
+		if len(xs) == 0 {
+			break
+		}
+		check(xs[0])?
+		xs = xs[1:]
+	}
+}
+
+func withGoto(n int)? int {
+	i := 0
+loop:
+	if i < n {
+		i += ok(1)?
+		goto loop
+	}
+	return i
+}
+
+func ifElse(b bool)? int {
+	if b {
+		return ok(1)?
+	} else {
+		return 2
+	}
+}
+
+func nestedBlocks()? int {
+	x := 0
+	{
+		y := ok(1)?
+		{
+			z := ok(2)?
+			x = y + z
+		}
+	}
+	return x
+}
+
+func rangeEarly(xs []int)? int {
+	total := 0
+	for _, x := range xs {
+		total += check(x)?
+	}
+	return total
+}
+
+func main() {
+	s, err := sw(1)
+	expect("switch 1", sp(s, err), "10 <nil>")
+	s, err = sw(3)
+	expect("switch 3", fmt.Sprintf("%q %v", s, err), `"" boom`)
+	s, err = sw(9)
+	expect("switch default", sp(s, err), "default <nil>")
+
+	s, err = typeSwitch(5)
+	expect("type switch int", sp(s, err), "int 5 <nil>")
+	_, err = typeSwitch(-5)
+	expect("type switch err", err, errBoom)
+	s, _ = typeSwitch("x")
+	expect("type switch string", s, "string x")
+
+	ch := make(chan int, 1)
+	ch <- -1
+	_, err = sel(ch)
+	expect("select err", err, errBoom)
+	v, _ := sel(ch)
+	expect("select default", v, -100)
+
+	v, err = labeled()
+	expect("labeled", sp(v, err), "9 <nil>")
+	v, err = labeledRange([]int{1, 2, 3})
+	expect("labeled range", sp(v, err), "6 <nil>")
+	_, err = labeledRange([]int{1, -2})
+	expect("labeled range err", err, errBoom)
+	v, err = closureCall(false)
+	expect("closure call", sp(v, err), "7 <nil>")
+	_, err = closureCall(true)
+	expect("closure call err", err, errBoom)
+	expect("until fail ok", untilFail([]int{1, 2}), nil)
+	expect("until fail err", untilFail([]int{1, -2}), errBoom)
+	expect("all return", allReturn(1), nil)
+	expect("all return err", allReturn(-1), errBoom)
+	expect("break loop", breakLoop([]int{1, 2}), nil)
+	expect("break loop err", breakLoop([]int{-1}), errBoom)
+	v, err = withGoto(3)
+	expect("goto", sp(v, err), "3 <nil>")
+	v, _ = ifElse(true)
+	expect("if else a", v, 1)
+	v, _ = ifElse(false)
+	expect("if else b", v, 2)
+	v, _ = nestedBlocks()
+	expect("nested blocks", v, 3)
+	v, err = rangeEarly([]int{1, 2, -3, 4})
+	expect("range early", sp(v, err), "0 boom")
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

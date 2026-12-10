@@ -1,0 +1,104 @@
+// Package store — доступ к SQLite (database/sql, драйвер modernc.org/sqlite без cgo).
+package store
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"fmt"
+	"io/fs"
+	"sort"
+
+	_ "modernc.org/sqlite"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// dbtx — общее у *sql.DB и *sql.Tx: одни и те же запросы работают и в транзакции.
+type dbtx interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// Queries — запросы поверх соединения или транзакции.
+type Queries struct {
+	db      dbtx
+	getBook *sql.Stmt // подготовленный запрос самой частой операции (может быть nil)
+}
+
+// Store — пул соединений плюс запросы.
+type Store struct {
+	*Queries
+	db *sql.DB
+}
+
+// Open открывает базу, включает внешние ключи и WAL, применяет миграции.
+func Open(ctx context.Context, path string)? *Store {
+	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+	db := sql.Open("sqlite", dsn)? "open sqlite"
+	s := &Store{Queries: &Queries{db: db}, db: db}
+	s.init(ctx)? {
+	default: // любая ошибка инициализации: закрыть пул и вернуть её
+		_ = db.Close()
+		return nil, err
+	}
+	return s
+}
+
+func (s *Store) init(ctx context.Context)? {
+	s.db.PingContext(ctx)? "connect"
+	s.migrate(ctx)? "migrate"
+	s.getBook = s.db.PrepareContext(ctx, getBookSQL)? "prepare get book"
+}
+
+// Close закрывает подготовленные запросы и пул.
+func (s *Store) Close()? {
+	if s.getBook != nil {
+		s.getBook.Close()?
+	}
+	s.db.Close()?
+}
+
+// Ping проверяет доступность базы (readiness).
+func (s *Store) Ping(ctx context.Context)? {
+	s.db.PingContext(ctx)?
+}
+
+// WithTx выполняет fn в транзакции: ошибка fn (или паника) — откат, иначе коммит.
+func (s *Store) WithTx(ctx context.Context, fn func(q *Queries)?)? {
+	tx := s.db.BeginTx(ctx, nil)? "begin transaction"
+	defer tx.Rollback() // после Commit — no-op
+	q := &Queries{db: tx}
+	if s.getBook != nil {
+		q.getBook = tx.StmtContext(ctx, s.getBook)
+	}
+	fn(q)?
+	tx.Commit()? "commit transaction"
+}
+
+// migrate применяет встроенные миграции по порядку имён, каждую в своей транзакции.
+func (s *Store) migrate(ctx context.Context)? {
+	s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		name       TEXT PRIMARY KEY,
+		applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+	)`)?
+	names := fs.Glob(migrations, "migrations/*.sql")?
+	sort.Strings(names)
+	for _, name := range names {
+		s.WithTx(ctx, func(q *Queries)? {
+			var applied int
+			q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE name = ?`, name).Scan(&applied)?
+			if applied > 0 {
+				return
+			}
+			body := migrations.ReadFile(name)?
+			// Контекст с именем файла — обычный Go: обработчик `? "..."` принимает только литерал.
+			if _, err := q.db.ExecContext(ctx, string(body)); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			q.db.ExecContext(ctx, `INSERT INTO schema_migrations (name) VALUES (?)`, name)?
+		})?
+	}
+}

@@ -1,0 +1,84 @@
+package main
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"strconv"
+)
+
+var ErrNotFound = errors.New("not found")
+var ErrParse = errors.New("parse")
+
+type Config struct{ Port int }
+
+type Store interface {
+	Get(id int)? string
+	Close() error
+}
+
+// простой проброс, обёртка сообщением и sentinel
+func load(path string)? Config {
+	data := os.ReadFile(path)? "read config"
+	port := strconv.Atoi(string(data))? ErrParse
+	return Config{Port: port}
+}
+
+// только error
+func save(path string, c Config)? {
+	os.WriteFile(path, []byte(strconv.Itoa(c.Port)), 0o644)?
+}
+
+// errors.Is -> match-блок
+func find(db *sql.DB, id int)? string {
+	var name string
+	db.QueryRow("SELECT name FROM t WHERE id = ?", id).Scan(&name)? {
+	sql.ErrNoRows:
+		return "", ErrNotFound
+	}
+	return name
+}
+
+// НЕЛЬЗЯ: частичное значение при ошибке
+func partial(s string)? int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return -1, err
+	}
+	return n
+}
+
+// НЕЛЬЗЯ: err используется после проверки
+func logged(s string)? int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		log.Println("bad input:", err)
+		return 0, err
+	}
+	return n
+}
+
+// НЕЛЬЗЯ: произвольный формат
+func custom(path string)? []byte {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	return b
+}
+
+// НЕЛЬЗЯ: именованные результаты
+func named(s string) (n int, err error) {
+	n, err = strconv.Atoi(s)
+	return
+}
+
+func main()? {
+	c := load("app.cfg")?
+	fmt.Println(c)
+	if err := save("app.cfg", c); err != nil {
+		log.Fatal(err)
+	}
+}

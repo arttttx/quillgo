@@ -1,0 +1,75 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+)
+
+type Config struct {
+	Name string
+	Port int
+}
+
+// ?-функция с одним результатом: на деле возвращает (int, error).
+func parsePort(s string)? int {
+	port := strconv.Atoi(strings.TrimSpace(s))?
+	if port <= 0 || port > 65535 {
+		// `err?` — явно пробросить ошибку (как `return Err(e)` в Rust).
+		fmt.Errorf("port %d out of range", port)?
+	}
+	return port
+}
+
+// Несколько результатов: (string, int, error).
+// При ошибке возвращаются нулевые значения: "", 0.
+func splitAddr(addr string)? (string, int) {
+	host, portStr, ok := strings.Cut(addr, ":")
+	if !ok {
+		errors.New("missing ':' in " + strconv.Quote(addr))?
+	}
+	return host, parsePort(portStr)?
+}
+
+// Структура в результате: при ошибке вернётся Config{}.
+func loadConfig(path string)? Config {
+	data := os.ReadFile(path)?
+	host, port := splitAddr(string(data))?
+	return Config{Name: host, Port: port}
+}
+
+// Без результатов: превращается в `func save(...) error`.
+func save(path string, cfg Config)? {
+	os.WriteFile(path, []byte(fmt.Sprintf("%s:%d", cfg.Name, cfg.Port)), 0o644)?
+}
+
+// ?-тип функции: func(string) (int, error).
+type parser func(string)? int
+
+func apply(p parser, in string)? int {
+	var n int
+	n = p(in)? // присваивание в уже объявленную переменную
+	return n * 2
+}
+
+// main()? — ошибка не возвращается, а превращается в panic.
+func main()? {
+	tmp := os.TempDir() + "/qgo-basics.cfg"
+
+	save(tmp, Config{Name: "localhost", Port: 8080})?
+	cfg := loadConfig(tmp)?
+	fmt.Printf("loaded:   %+v\n", cfg)
+
+	for _, in := range []string{"80", "abc", "70000"} {
+		if _, _, err := splitAddr("h:" + in); err != nil {
+			fmt.Println("expected:", err) // обычный Go по-прежнему работает
+		}
+	}
+
+	fmt.Println("apply:   ", apply(parsePort, "21")?)
+	_ = cfg
+	// А тут ошибка уйдёт в panic:
+	loadConfig("/definitely/missing.cfg")? // значение не нужно: qgo знает из типов, что результатов два
+}

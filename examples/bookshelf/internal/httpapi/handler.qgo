@@ -1,0 +1,54 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"bookshelf/internal/domain"
+)
+
+// handlerFunc — обработчик, который возвращает ошибку вместо того, чтобы писать её сам.
+// На деле это func(http.ResponseWriter, *http.Request) error.
+type handlerFunc func(w http.ResponseWriter, r *http.Request)?
+
+// handle — единственное место, где ошибка обработчика превращается в HTTP-ответ.
+func (a *API) handle(h handlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := h(w, r); err != nil {
+			a.writeError(w, r, err)
+		}
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any)? {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)? "encode response"
+}
+
+// pathID разбирает положительный числовой идентификатор из пути.
+func pathID(r *http.Request, name string)? int64 {
+	id := strconv.ParseInt(r.PathValue(name), 10, 64)? domain.Invalid(name, "must be a positive integer")
+	if id <= 0 {
+		domain.Invalid(name, "must be a positive integer")?
+	}
+	return id
+}
+
+// queryInt / queryFloat — необязательные числовые параметры строки запроса.
+func queryInt(r *http.Request, name string)? int {
+	s := r.URL.Query().Get(name)
+	if s == "" {
+		return 0
+	}
+	return strconv.Atoi(s)? domain.Invalid(name, "must be an integer")
+}
+
+func queryFloat(r *http.Request, name string)? float64 {
+	s := r.URL.Query().Get(name)
+	if s == "" {
+		return 0
+	}
+	return strconv.ParseFloat(s, 64)? domain.Invalid(name, "must be a number")
+}

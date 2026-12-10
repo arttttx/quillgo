@@ -1,0 +1,162 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var errBoom = errors.New("boom")
+
+func ok(v int)? int { return v }
+
+func bad()? int { return 0, errBoom }
+
+func pair(fail bool)? (string, int) {
+	if fail {
+		return "", 0, errBoom
+	}
+	return "a", 1
+}
+
+func only(fail bool)? {
+	if fail {
+		errBoom?
+	}
+}
+
+func define(fail bool)? int {
+	var x int
+	if fail { x = bad()? } else { x = ok(5)? }
+	y := ok(x)?
+	return y + 1
+}
+
+func varForms()? (int, int, string, int) {
+	var a int = ok(3)?
+	var b = ok(4)?
+	var s, n = pair(false)?
+	return a, b, s, n
+}
+
+func stmtMulti(fail bool)? {
+	pair(fail)?
+	ok(1)?
+}
+
+func retForm(fail bool)? (string, int) {
+	return pair(fail)?
+}
+
+func retOnly(fail bool)? {
+	return only(fail)?
+}
+
+func partialSrc() (int, error) { return 42, errBoom }
+
+func usePartial()? int {
+	v := partialSrc()?
+	return v
+}
+
+func multiline()? int {
+	z := ok(
+		7,
+	)?
+	a := ok(1)?; b := ok(2)?
+	c := ok(3)? // trailing comment
+	d := ok(4)? /* block comment */
+	return z + a + b + c + d
+}
+
+func explicitNil()? int {
+	return 9, nil
+}
+
+func closures()? int {
+	f := func(x int)? int {
+		return ok(x)? * 2
+	}
+	g := func() int { return 100 }
+	return f(3)? + g()
+}
+
+func goroutine() error {
+	ch := make(chan error, 1)
+	go func() { ch <- only(true) }()
+	return <-ch
+}
+
+func deferred() (out string) {
+	defer func() {
+		if err := only(true); err != nil {
+			out = "deferred:" + err.Error()
+		}
+	}()
+	return "body"
+}
+
+func loop(n int)? int {
+	sum := 0
+	for i := 0; i < n; i++ {
+		v := ok(i)?
+		sum += v
+	}
+	return sum
+}
+
+func main() {
+	v, err := define(false)
+	expect("define ok", sp(v, err), "6 <nil>")
+	v, err = define(true)
+	expect("define fail", sp(v, err), "0 boom")
+
+	a, b, s, n, err := varForms()
+	expect("var forms", sp(a, b, s, n, err), "3 4 a 1 <nil>")
+
+	expect("stmt multi ok", stmtMulti(false), nil)
+	expect("stmt multi fail", stmtMulti(true), errBoom)
+
+	s, n, err = retForm(false)
+	expect("ret form ok", sp(s, n, err), "a 1 <nil>")
+	s, n, err = retForm(true)
+	expect("ret form fail", fmt.Sprintf("%q %d %v", s, n, err), `"" 0 boom`)
+
+	expect("ret only ok", retOnly(false), nil)
+	expect("ret only fail", retOnly(true), errBoom)
+	expect("implicit nil", only(false), nil)
+
+	v, err = usePartial()
+	expect("partial discarded", sp(v, err), "0 boom")
+
+	v, err = multiline()
+	expect("multiline", sp(v, err), "17 <nil>")
+
+	v, err = explicitNil()
+	expect("explicit nil", sp(v, err), "9 <nil>")
+
+	v, err = closures()
+	expect("closures", sp(v, err), "106 <nil>")
+	expect("goroutine", goroutine(), errBoom)
+	expect("deferred", deferred(), "deferred:boom")
+
+	v, err = loop(4)
+	expect("loop", sp(v, err), "6 <nil>")
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

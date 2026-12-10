@@ -1,0 +1,24 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+var errBoom = errors.New("boom from main")
+
+func step(fail bool)? int {
+	if fail {
+		errBoom?
+	}
+	return 1
+}
+
+func main()? {
+	fmt.Println("before")
+	step(false)?
+	n := step(false)?
+	fmt.Println("n =", n)
+	step(true)? // PANIC_LINE
+	fmt.Println("unreachable")
+}

@@ -1,0 +1,20 @@
+package main
+
+import (
+	"os"
+	"strconv"
+)
+
+func load(p string)? int {
+	data := os.ReadFile(p)? // ERROR:2 "declared and not used: data"
+	n := strconv.Atoi(string(dat))? // ERROR:27 "undefined: dat"
+	m := strconv.Atoi(1)? // ERROR:20 "cannot use 1 \(untyped int constant\) as string value in argument to strconv.Atoi"
+	_ = n + m
+	return "oops" // ERROR:9 "cannot use \"oops\" \(untyped string constant\) as int value in return statement"
+}
+
+func main()? {
+	x := load("a")?; y := undefinedFn()? // ERROR:24 "undefined: undefinedFn"
+	_, _ = x, y
+	load("b")?
+}

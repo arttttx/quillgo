@@ -1,0 +1,8 @@
+{
+  "$comment": "Fallback: if a `//go:build qgo` .go file stays in language `go` (e.g. the user forces it), its `?` still stands out. `?` never occurs in valid Go outside strings, comments and runes, so this is inert for ordinary Go files.",
+  "scopeName": "source.qgo.injection-go",
+  "injectionSelector": "L:source.go -comment -string",
+  "patterns": [
+    { "match": "\\?", "name": "keyword.operator.try.qgo keyword.control.flow.try.qgo" }
+  ]
+}

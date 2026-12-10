@@ -1,0 +1,91 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+	"time"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var errBoom = errors.New("boom")
+
+type Point struct{ X, Y int }
+type MyInt int
+type MyStr string
+type MySlice []int
+type Iface interface{ M() }
+
+func fail()? { errBoom? }
+
+func zeros(f bool)? (int, string, bool, *int, []int, map[string]int, Point, MyInt, [2]int, func(), chan int, Iface, error, any, float64, byte, rune) {
+	if f {
+		fail()?
+	}
+	return 1, "s", true, new(int), []int{1}, map[string]int{}, Point{1, 2}, 3, [2]int{1, 2}, func() {}, make(chan int), nil, nil, 1, 1.5, 'b', 'r'
+}
+
+func more(f bool)? (MyStr, MySlice, struct{ A int }, time.Duration, <-chan int, chan<- int, interface{ M() }, *Point, [3]string, complex128, uintptr) {
+	if f {
+		fail()?
+	}
+	return "x", MySlice{1}, struct{ A int }{1}, time.Second, nil, nil, nil, &Point{}, [3]string{"a"}, 1i, 1
+}
+
+func generic[T any](f bool, v T)? T {
+	if f {
+		fail()?
+	}
+	return v
+}
+
+func isZero(v any) bool {
+	if v == nil {
+		return true
+	}
+	return reflect.ValueOf(v).IsZero()
+}
+
+func main() {
+	a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, err := zeros(true)
+	vals := []any{a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q}
+	for idx, v := range vals {
+		expect(fmt.Sprintf("zero #%d (%T)", idx, v), isZero(v), true)
+	}
+	expect("zeros err", err, errBoom)
+
+	a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, err = zeros(false)
+	expect("non-zero", sp(a, b, c, g, h, i, o, err), "1 s true {1 2} 3 [1 2] 1.5 <nil>")
+
+	r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, err := more(true)
+	for idx, v := range []any{r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11} {
+		expect(fmt.Sprintf("more zero #%d (%T)", idx, v), isZero(v), true)
+	}
+	expect("more err", err, errBoom)
+
+	gs, err := generic(true, "hello")
+	expect("generic string zero", fmt.Sprintf("%q %v", gs, err), `"" boom`)
+	gp, err := generic(true, &Point{1, 1})
+	expect("generic ptr zero", gp == nil && err == errBoom, true)
+	gpt, _ := generic(true, Point{5, 5})
+	expect("generic struct zero", gpt, Point{})
+	gv, err := generic(false, 7)
+	expect("generic ok", sp(gv, err), "7 <nil>")
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

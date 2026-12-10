@@ -1,0 +1,34 @@
+package main
+
+import "os"
+
+func list() ([]int, error) { return nil, nil }
+func a() bool             { return true }
+
+func plain() {
+	os.Remove("x")? // ERROR "without \? in its signature"
+}
+
+func f()? {
+	for _, x := range list()? { // ERROR "not allowed in a for clause"
+		_ = x
+	}
+	if a() && os.Remove("b")? == nil { // ERROR "right side of &&"
+	}
+	if a() || os.Remove("b")? == nil { // ERROR "right side of \|\|"
+	}
+	defer os.Remove("c")? // ERROR "cannot be applied to a defer call"
+	go os.Remove("d")? // ERROR "cannot be applied to a go call"
+	if a() {
+	} else if os.Remove("e")? == nil { // ERROR "else-if"
+	}
+	_ = len(os.Remove("f")? { os.ErrNotExist: }) // ERROR "only allowed when \? ends the statement"
+	type T struct{}
+	_ = len(T{}?) // ERROR:13 "cannot apply \? here"
+	__qgoX := 1 // ERROR "reserved"
+	_ = __qgoX // ERROR "reserved"
+}
+
+func g()? (n int) { // ERROR "named results are not supported"
+	return 1
+}

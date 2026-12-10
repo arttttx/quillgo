@@ -1,0 +1,62 @@
+// Package httpapi — HTTP API: маршруты, обработчики, middleware, ошибки в формате RFC 7807.
+package httpapi
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"bookshelf/internal/service"
+	"bookshelf/internal/store"
+)
+
+// Options — параметры HTTP-слоя.
+type Options struct {
+	RequestTimeout time.Duration
+	MaxBodyBytes   int64
+}
+
+// API — зависимости обработчиков.
+type API struct {
+	svc *service.Service
+	st  *store.Store
+	log *slog.Logger
+}
+
+var errNotReady = errors.New("service not ready")
+
+// New собирает роутер (шаблоны ServeMux Go 1.22) и цепочку middleware.
+func New(svc *service.Service, st *store.Store, log *slog.Logger, opt Options) http.Handler {
+	a := &API{svc: svc, st: st, log: log}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", a.handle(a.health))
+	mux.HandleFunc("GET /readyz", a.handle(a.ready))
+
+	mux.HandleFunc("GET /books", a.handle(a.listBooks))
+	mux.HandleFunc("POST /books", a.handle(a.createBook))
+	mux.HandleFunc("GET /books/{id}", a.handle(a.getBook))
+	mux.HandleFunc("PUT /books/{id}", a.handle(a.updateBook))
+	mux.HandleFunc("DELETE /books/{id}", a.handle(a.deleteBook))
+
+	mux.HandleFunc("GET /books/{id}/reviews", a.handle(a.listReviews))
+	mux.HandleFunc("POST /books/{id}/reviews", a.handle(a.addReview))
+
+	// снаружи внутрь: request id -> логирование -> восстановление после паники -> таймаут -> лимит тела
+	return chain(mux,
+		requestID,
+		logging(log),
+		recoverer(a),
+		timeout(opt.RequestTimeout),
+		maxBody(opt.MaxBodyBytes),
+	)
+}
+
+func (a *API) health(w http.ResponseWriter, r *http.Request)? {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})?
+}
+
+func (a *API) ready(w http.ResponseWriter, r *http.Request)? {
+	a.st.Ping(r.Context())? errNotReady
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})?
+}

@@ -1,0 +1,54 @@
+// Package config — конфигурация из флагов с запасными значениями из окружения.
+package config
+
+import (
+	"errors"
+	"flag"
+	"io"
+	"log/slog"
+	"strconv"
+	"time"
+)
+
+// ErrInvalid — некорректное значение конфигурации.
+var ErrInvalid = errors.New("invalid configuration")
+
+// Config — настройки сервиса.
+type Config struct {
+	Addr            string
+	DBPath          string
+	RequestTimeout  time.Duration
+	ShutdownTimeout time.Duration
+	MaxBodyBytes    int64
+	LogLevel        slog.Level
+}
+
+// Load разбирает флаги; если флаг не задан, берётся BOOKSHELF_* из окружения,
+// иначе значение по умолчанию.
+func Load(args []string, getenv func(string) string)? Config {
+	env := func(key, def string) string {
+		if v := getenv("BOOKSHELF_" + key); v != "" {
+			return v
+		}
+		return def
+	}
+	fs := flag.NewFlagSet("bookshelf", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	addr := fs.String("addr", env("ADDR", ":8080"), "listen address")
+	db := fs.String("db", env("DB", "bookshelf.db"), "sqlite database file")
+	reqTimeout := fs.String("request-timeout", env("REQUEST_TIMEOUT", "5s"), "per-request timeout")
+	shutdown := fs.String("shutdown-timeout", env("SHUTDOWN_TIMEOUT", "10s"), "graceful shutdown timeout")
+	maxBody := fs.String("max-body", env("MAX_BODY", "1048576"), "max request body, bytes")
+	level := fs.String("log-level", env("LOG_LEVEL", "info"), "debug|info|warn|error")
+	fs.Parse(args)? ErrInvalid
+
+	cfg := Config{Addr: *addr, DBPath: *db}
+	cfg.RequestTimeout = time.ParseDuration(*reqTimeout)? ErrInvalid
+	cfg.ShutdownTimeout = time.ParseDuration(*shutdown)? ErrInvalid
+	cfg.MaxBodyBytes = strconv.ParseInt(*maxBody, 10, 64)? ErrInvalid
+	cfg.LogLevel.UnmarshalText([]byte(*level))? ErrInvalid
+	if cfg.RequestTimeout <= 0 || cfg.MaxBodyBytes <= 0 {
+		errors.New("request-timeout and max-body must be positive")? ErrInvalid
+	}
+	return cfg
+}

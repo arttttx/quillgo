@@ -1,0 +1,89 @@
+// Файл проверяет, что `?` вне кода (строки, руны, комментарии, теги) не трогается.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var errBoom = errors.New("boom?")
+
+type Tagged struct {
+	Q string `json:"q?" qgo:"what?"`
+}
+
+/* блочный комментарий с f()? внутри */
+
+// функция с ? в комментарии: f()?
+func ok(v int)? int { return v } // и здесь f()?
+
+func strs()? (string, rune, string) {
+	a := "what? really?" // f()?
+	r := '?'
+	raw := `multi
+line? f()?
+`
+	_ = ok(1)? /* ? */
+	return a, r, raw
+}
+
+func unicode()? int {
+	значение := ok(5)?
+	π := ok(3)?
+	return значение + π
+}
+
+func plainGo(x int) (int, error) {
+	if x < 0 {
+		return 0, errBoom
+	}
+	return x * 2, nil
+}
+
+func ternaryish(b bool) string {
+	// в Go нет ?:, но строка ниже должна остаться как есть
+	s := map[bool]string{true: "yes?", false: "no?"}[b]
+	return s
+}
+
+func main() {
+	a, r, raw, err := strs()
+	expect("string", a, "what? really?")
+	expect("rune", string(r), "?")
+	expect("raw", raw, "multi\nline? f()?\n")
+	expect("err", err, nil)
+
+	v, _ := unicode()
+	expect("unicode", v, 8)
+
+	f, _ := reflect.TypeOf(Tagged{}).FieldByName("Q")
+	expect("tag", f.Tag.Get("qgo"), "what?")
+	b, _ := json.Marshal(Tagged{Q: "x"})
+	expect("json", string(b), `{"q?":"x"}`)
+
+	n, err := plainGo(2)
+	expect("plain go", sp(n, err), "4 <nil>")
+	_, err = plainGo(-1)
+	expect("plain go err", err, "boom?")
+	expect("ternaryish", ternaryish(true), "yes?")
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

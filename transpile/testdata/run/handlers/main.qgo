@@ -1,0 +1,150 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+)
+
+var fails int
+
+func sp(v ...any) string {
+	s := fmt.Sprintln(v...)
+	return s[:len(s)-1]
+}
+
+func expect(name string, got, want any) {
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		fails++
+		fmt.Printf("FAIL %s: got %v, want %v\n", name, got, want)
+	}
+}
+
+var (
+	errBoom     = errors.New("boom")
+	errSentinel = errors.New("sentinel")
+	errA        = errors.New("a")
+	errB        = errors.New("b")
+	errC        = errors.New("c")
+	errMapped   = errors.New("mapped")
+)
+
+func fail(e error)? int { return 0, e }
+
+type codeErr struct{ code int }
+
+func (e *codeErr) Error() string { return fmt.Sprintf("code %d", e.code) }
+
+func newErr(code int) error { return &codeErr{code} }
+
+func msg()? int {
+	return fail(errBoom)? "loading config"
+}
+
+func sentinel()? int {
+	v := fail(errBoom)? errSentinel
+	return v
+}
+
+func sentinelCall()? {
+	fail(errBoom)? newErr(7)
+}
+
+func match(e error)? string {
+	v := fail(e)? {
+		errA, errB:
+			return "ab", nil
+		case errC:
+			return "c:" + err.Error(), nil
+	}
+	return fmt.Sprint(v)
+}
+
+func matchDefault(e error)? string {
+	fail(e)? {
+		errA:
+			return "a", nil
+		default:
+			return "", fmt.Errorf("wrapped: %w", err)
+	}
+	return "unreachable"
+}
+
+func matchContinue(e error)? string {
+	v := 5
+	v = fail(e)? {
+		errA:
+			v = -1
+	}
+	return fmt.Sprint(v)
+}
+
+func matchReturnForm(e error)? int {
+	return fail(e)? {
+		errA:
+			return 100
+	}
+}
+
+func matchWrapped()? string {
+	fail(fmt.Errorf("deep: %w", fs.ErrNotExist))? {
+		os.ErrNotExist:
+			return "not exist", nil
+	}
+	return "no"
+}
+
+func matchMapped()? {
+	fail(errA)? {
+		errA:
+			return errMapped
+	}
+}
+
+func main() {
+	_, err := msg()
+	expect("msg text", err, "loading config: boom")
+	expect("msg is", errors.Is(err, errBoom), true)
+
+	_, err = sentinel()
+	expect("sentinel text", err, "sentinel: boom")
+	expect("sentinel is sentinel", errors.Is(err, errSentinel), true)
+	expect("sentinel is orig", errors.Is(err, errBoom), true)
+
+	err = sentinelCall()
+	var ce *codeErr
+	expect("sentinel call as", errors.As(err, &ce) && ce.code == 7, true)
+	expect("sentinel call is orig", errors.Is(err, errBoom), true)
+
+	s, err := match(errA)
+	expect("match a", sp(s, err), "ab <nil>")
+	s, err = match(errB)
+	expect("match b", sp(s, err), "ab <nil>")
+	s, err = match(errC)
+	expect("match c (case kw, err binding)", sp(s, err), "c:c <nil>")
+	s, err = match(errBoom)
+	expect("match propagate", fmt.Sprintf("%q %v", s, err), `"" boom`)
+
+	s, err = matchDefault(errBoom)
+	expect("default", sp(s, err), " wrapped: boom")
+	expect("default is", errors.Is(err, errBoom), true)
+
+	s, err = matchContinue(errA)
+	expect("continue after handled", sp(s, err), "-1 <nil>")
+	s, err = matchContinue(errB)
+	expect("continue propagate", fmt.Sprintf("%q %v", s, err), `"" b`)
+
+	v, err := matchReturnForm(errA)
+	expect("return form match", sp(v, err), "100 <nil>")
+	v, err = matchReturnForm(errB)
+	expect("return form propagate", sp(v, err), "0 b")
+
+	s, err = matchWrapped()
+	expect("wrapped label", sp(s, err), "not exist <nil>")
+	expect("mapped", matchMapped(), errMapped)
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}

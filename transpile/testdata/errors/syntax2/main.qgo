@@ -1,0 +1,14 @@
+package main
+
+import "os"
+
+func f()? {
+	os.Remove("a")?? // ERROR "unexpected \? after \?"
+	os.Remove("b")? {
+		: // ERROR "missing error value"
+	}
+	os.Remove("c")? {
+	default:
+	default: // ERROR "multiple defaults"
+	}
+}

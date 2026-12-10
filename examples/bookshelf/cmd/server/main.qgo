@@ -1,0 +1,56 @@
+// Команда server — HTTP-сервис каталога книг на QuillGo и SQLite.
+//
+//	qgo run ./cmd/server -addr :8080 -db bookshelf.db
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"bookshelf/internal/config"
+	"bookshelf/internal/httpapi"
+	"bookshelf/internal/service"
+	"bookshelf/internal/store"
+)
+
+// main()? — ошибка запуска (плохой флаг, недоступная база, занятый порт) завершает процесс паникой с контекстом.
+func main()? {
+	cfg := config.Load(os.Args[1:], os.Getenv)? "load config"
+	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	st := store.Open(ctx, cfg.DBPath)? "open database"
+	defer st.Close()
+
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           httpapi.New(service.New(st), st, log, httpapi.Options{RequestTimeout: cfg.RequestTimeout, MaxBodyBytes: cfg.MaxBodyBytes}),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.ListenAndServe() }()
+	log.Info("listening", "addr", cfg.Addr, "db", cfg.DBPath)
+
+	select {
+	case err := <-serveErr:
+		if !errors.Is(err, http.ErrServerClosed) {
+			err? "serve"
+		}
+	case <-ctx.Done():
+		log.Info("shutting down", "timeout", cfg.ShutdownTimeout.String())
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	defer cancel()
+	srv.Shutdown(shutdownCtx)? "graceful shutdown"
+	log.Info("stopped")
+}

@@ -1,0 +1,57 @@
+package httpapi
+
+import (
+	"fmt"
+	"net/http"
+
+	"bookshelf/internal/domain"
+)
+
+// bookInput — тело POST/PUT /books (без вычисляемых полей).
+type bookInput struct {
+	Title  string `json:"title"`
+	Author string `json:"author"`
+	ISBN   string `json:"isbn"`
+	Year   int    `json:"year"`
+}
+
+func (in bookInput) book() domain.Book {
+	return domain.Book{Title: in.Title, Author: in.Author, ISBN: in.ISBN, Year: in.Year}
+}
+
+func (a *API) listBooks(w http.ResponseWriter, r *http.Request)? {
+	q := r.URL.Query()
+	f := domain.BookFilter{
+		Author:    q.Get("author"),
+		Query:     q.Get("q"),
+		MinRating: queryFloat(r, "min_rating")?,
+		Limit:     queryInt(r, "limit")?,
+		Offset:    queryInt(r, "offset")?,
+	}
+	writeJSON(w, http.StatusOK, a.svc.ListBooks(r.Context(), f)?)?
+}
+
+func (a *API) createBook(w http.ResponseWriter, r *http.Request)? {
+	var in bookInput
+	decodeJSON(r, &in)?
+	b := a.svc.CreateBook(r.Context(), in.book())?
+	w.Header().Set("Location", fmt.Sprintf("/books/%d", b.ID))
+	writeJSON(w, http.StatusCreated, b)?
+}
+
+func (a *API) getBook(w http.ResponseWriter, r *http.Request)? {
+	id := pathID(r, "id")?
+	writeJSON(w, http.StatusOK, a.svc.GetBook(r.Context(), id)?)?
+}
+
+func (a *API) updateBook(w http.ResponseWriter, r *http.Request)? {
+	id := pathID(r, "id")?
+	var in bookInput
+	decodeJSON(r, &in)?
+	writeJSON(w, http.StatusOK, a.svc.UpdateBook(r.Context(), id, in.book())?)?
+}
+
+func (a *API) deleteBook(w http.ResponseWriter, r *http.Request)? {
+	a.svc.DeleteBook(r.Context(), pathID(r, "id")?)?
+	w.WriteHeader(http.StatusNoContent)
+}

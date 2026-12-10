@@ -1,0 +1,888 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "QuillGo",
+  "scopeName": "source.qgo",
+  "fileTypes": [
+    "qgo"
+  ],
+  "patterns": [
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "statements": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#runes"
+        },
+        {
+          "include": "#package"
+        },
+        {
+          "include": "#import"
+        },
+        {
+          "include": "#type-declaration"
+        },
+        {
+          "include": "#interface-block"
+        },
+        {
+          "include": "#function-signature"
+        },
+        {
+          "include": "#control-header"
+        },
+        {
+          "include": "#try-match-block"
+        },
+        {
+          "include": "#try-handlers"
+        },
+        {
+          "include": "#try-operator"
+        },
+        {
+          "include": "#expressions"
+        }
+      ]
+    },
+    "expressions": {
+      "patterns": [
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#storage"
+        },
+        {
+          "include": "#constants"
+        },
+        {
+          "include": "#builtin-types"
+        },
+        {
+          "include": "#builtin-functions"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#function-call"
+        },
+        {
+          "include": "#operators"
+        },
+        {
+          "include": "#punctuation"
+        },
+        {
+          "include": "#identifiers"
+        }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.qgo",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.qgo"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.qgo"
+            }
+          }
+        },
+        {
+          "name": "comment.line.double-slash.qgo",
+          "begin": "//",
+          "end": "$",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.qgo"
+            }
+          }
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.qgo",
+          "begin": "\"",
+          "end": "\"|$",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.qgo"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.qgo"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#string-escapes"
+            },
+            {
+              "include": "#format-verbs"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.raw.qgo",
+          "begin": "`",
+          "end": "`",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.qgo"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.qgo"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#format-verbs"
+            }
+          ]
+        }
+      ]
+    },
+    "string-escapes": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.qgo",
+          "match": "\\\\([abfnrtv\\\\'\"]|[0-7]{3}|x\\h{2}|u\\h{4}|U\\h{8})"
+        },
+        {
+          "name": "invalid.illegal.unknown-escape.qgo",
+          "match": "\\\\[^0-7xuUabfnrtv'\"\\\\]"
+        }
+      ]
+    },
+    "format-verbs": {
+      "patterns": [
+        {
+          "name": "constant.other.placeholder.qgo",
+          "match": "%(\\[\\d+\\])?[-+# 0]*(\\d+|\\*)?(\\.(\\d+|\\*)?)?[vTtbcdoOqxXUeEfFgGsp%w]"
+        }
+      ]
+    },
+    "runes": {
+      "patterns": [
+        {
+          "name": "string.quoted.rune.qgo",
+          "match": "'(\\\\([abfnrtv\\\\'\"]|[0-7]{3}|x\\h{2}|u\\h{4}|U\\h{8})|[^'\\\\])'",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#string-escapes"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.qgo",
+          "match": "\\b0[xX](_?\\h)*(\\.(\\h(_?\\h)*)?)?([pP][+-]?\\d(_?\\d)*)?i?\\b"
+        },
+        {
+          "name": "constant.numeric.binary.qgo",
+          "match": "\\b0[bB](_?[01])+i?\\b"
+        },
+        {
+          "name": "constant.numeric.octal.qgo",
+          "match": "\\b0[oO](_?[0-7])+i?\\b"
+        },
+        {
+          "name": "constant.numeric.decimal.qgo",
+          "match": "(?:\\b\\d(_?\\d)*(\\.(\\d(_?\\d)*)?)?|(?<![\\w.])\\.\\d(_?\\d)*)([eE][+-]?\\d(_?\\d)*)?i?\\b"
+        }
+      ]
+    },
+    "package": {
+      "match": "^\\s*(package)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.package.qgo"
+        },
+        "2": {
+          "name": "entity.name.type.package.qgo"
+        }
+      }
+    },
+    "import": {
+      "patterns": [
+        {
+          "begin": "\\b(import)\\s*(\\()",
+          "end": "\\)",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.other.import.qgo"
+            },
+            "2": {
+              "name": "punctuation.definition.imports.begin.bracket.round.qgo"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.imports.end.bracket.round.qgo"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#import-spec"
+            }
+          ]
+        },
+        {
+          "match": "\\b(import)\\s+((?:[A-Za-z_]\\w*|\\.)\\s+)?(\"[^\"]*\"|`[^`]*`)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.import.qgo"
+            },
+            "2": {
+              "name": "entity.alias.import.qgo"
+            },
+            "3": {
+              "name": "string.quoted.double.import.qgo"
+            }
+          }
+        }
+      ]
+    },
+    "import-spec": {
+      "match": "(?:([A-Za-z_]\\w*|\\.)\\s+)?(\"[^\"]*\"|`[^`]*`)",
+      "captures": {
+        "1": {
+          "name": "entity.alias.import.qgo"
+        },
+        "2": {
+          "name": "string.quoted.double.import.qgo"
+        }
+      }
+    },
+    "type-declaration": {
+      "match": "\\b(type)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.type.qgo"
+        },
+        "2": {
+          "name": "entity.name.type.qgo"
+        }
+      }
+    },
+    "function-signature": {
+      "comment": "`func [receiver] [Name][[TypeParams]](params)`: the parameter list is a begin/end region so nested parens and func types work; a `?` right after the closing paren marks the function (or func type) as fallible.",
+      "name": "meta.function.signature.qgo",
+      "begin": "\\b(func)\\b(?:\\s*(\\([^()]*\\))(?=\\s*[A-Za-z_]))?(?:\\s*([A-Za-z_]\\w*))?(?:\\s*(\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\]))?\\s*(\\()",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.function.qgo"
+        },
+        "2": {
+          "name": "meta.function.receiver.qgo",
+          "patterns": [
+            {
+              "include": "#parameter-content"
+            }
+          ]
+        },
+        "3": {
+          "name": "entity.name.function.qgo"
+        },
+        "4": {
+          "name": "meta.type.parameters.qgo",
+          "patterns": [
+            {
+              "include": "#parameter-content"
+            }
+          ]
+        },
+        "5": {
+          "name": "punctuation.definition.parameters.begin.bracket.round.qgo"
+        }
+      },
+      "end": "(\\))(?:\\s*(\\?))?(?:[ \\t]*((?:\\[\\]|\\*)*(?:[A-Za-z_]\\w*\\.)?[A-Za-z_]\\w*)(?=\\s*\\{|\\s*$|\\s*//))?",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.parameters.end.bracket.round.qgo"
+        },
+        "2": {
+          "name": "storage.modifier.fallible.qgo"
+        },
+        "3": {
+          "name": "meta.function.result.qgo",
+          "patterns": [
+            {
+              "include": "#parameter-content"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#parameter-content"
+        }
+      ]
+    },
+    "parameter-content": {
+      "patterns": [
+        {
+          "include": "#interface-block"
+        },
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#function-signature"
+        },
+        {
+          "begin": "\\(",
+          "end": "\\)",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.begin.bracket.round.qgo"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.end.bracket.round.qgo"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#parameter-content"
+            }
+          ]
+        },
+        {
+          "include": "#storage"
+        },
+        {
+          "include": "#builtin-types"
+        },
+        {
+          "match": "\\b([A-Za-z_]\\w*)(\\.)([A-Za-z_]\\w*)\\b",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.qgo"
+            },
+            "2": {
+              "name": "punctuation.accessor.qgo"
+            },
+            "3": {
+              "name": "entity.name.type.qgo"
+            }
+          }
+        },
+        {
+          "comment": "identifier followed by another identifier/type start: a parameter name",
+          "match": "\\b([A-Za-z_]\\w*)(?=\\s*(?:,\\s*[A-Za-z_]\\w*\\s*)*\\s+(?:\\.\\.\\.)?[\\[*A-Za-z_(<])",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.qgo"
+            }
+          }
+        },
+        {
+          "match": "\\b[A-Za-z_]\\w*\\b",
+          "name": "entity.name.type.qgo"
+        },
+        {
+          "include": "#operators"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ]
+    },
+    "control-header": {
+      "comment": "In `if`/`for`/`switch` headers a `? {` is NOT a match block (the transpiler treats `{` as the statement body there).",
+      "begin": "\\b(if|for|switch|select)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.qgo"
+        }
+      },
+      "end": "(?=\\{)|(?=//)|$",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#runes"
+        },
+        {
+          "include": "#function-signature"
+        },
+        {
+          "include": "#try-handlers"
+        },
+        {
+          "include": "#try-operator"
+        },
+        {
+          "include": "#expressions"
+        }
+      ]
+    },
+    "control-header-in-match": {
+      "comment": "Same as control-header, but inside a `? { }` block, where `err` is the implicitly bound error.",
+      "begin": "\\b(if|for|switch|select)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.qgo"
+        }
+      },
+      "end": "(?=\\{)|(?=//)|$",
+      "patterns": [
+        {
+          "include": "#implicit-err"
+        },
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#runes"
+        },
+        {
+          "include": "#function-signature"
+        },
+        {
+          "include": "#try-handlers"
+        },
+        {
+          "include": "#try-operator"
+        },
+        {
+          "include": "#expressions"
+        }
+      ]
+    },
+    "try-operator": {
+      "match": "\\?",
+      "name": "keyword.operator.try.qgo keyword.control.flow.try.qgo"
+    },
+    "try-handlers": {
+      "patterns": [
+        {
+          "comment": "f()? \"context\" — message wrap",
+          "match": "(\\?)[ \\t]*(\"(?:[^\"\\\\]|\\\\.)*\"|`[^`]*`)",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.try.qgo keyword.control.flow.try.qgo"
+            },
+            "2": {
+              "name": "meta.handler.message.qgo string.quoted.double.handler.qgo",
+              "patterns": [
+                {
+                  "include": "#string-escapes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "comment": "f()? ErrX / f()? pkg.ErrX / f()? NewErr(...) — sentinel wrap (Go keywords are not identifiers, so they are excluded)",
+          "match": "(\\?)[ \\t]*(?!(?:break|case|chan|const|continue|default|defer|else|fallthrough|for|func|go|goto|if|import|interface|map|package|range|return|select|struct|switch|type|var)\\b)((?:([A-Za-z_]\\w*)(\\.))*([A-Za-z_]\\w*))\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.try.qgo keyword.control.flow.try.qgo"
+            },
+            "2": {
+              "name": "meta.handler.sentinel.qgo"
+            },
+            "3": {
+              "name": "entity.name.namespace.qgo"
+            },
+            "4": {
+              "name": "punctuation.accessor.qgo"
+            },
+            "5": {
+              "name": "variable.other.constant.sentinel.qgo"
+            }
+          }
+        }
+      ]
+    },
+    "try-match-block": {
+      "comment": "f()? { ErrA, pkg.ErrB: ... default: ... } — labels are only recognised at the block's own brace level; `err` is implicitly bound inside.",
+      "name": "meta.block.match.qgo",
+      "begin": "(\\?)\\s*(\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.operator.try.qgo keyword.control.flow.try.qgo"
+        },
+        "2": {
+          "name": "punctuation.definition.block.match.begin.qgo"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.block.match.end.qgo"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#match-label"
+        },
+        {
+          "include": "#match-nested-braces"
+        },
+        {
+          "include": "#implicit-err"
+        },
+        {
+          "include": "#control-header-in-match"
+        },
+        {
+          "include": "#statements"
+        }
+      ]
+    },
+    "match-nested-braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.block.begin.bracket.curly.qgo"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.block.end.bracket.curly.qgo"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#match-nested-braces"
+        },
+        {
+          "include": "#implicit-err"
+        },
+        {
+          "include": "#control-header-in-match"
+        },
+        {
+          "include": "#statements"
+        }
+      ]
+    },
+    "implicit-err": {
+      "match": "(?<![\\w.])err\\b",
+      "name": "variable.language.err.qgo"
+    },
+    "match-label": {
+      "patterns": [
+        {
+          "match": "^\\s*(default)\\s*(:)(?!=)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.match.default.qgo"
+            },
+            "2": {
+              "name": "punctuation.separator.match.qgo"
+            }
+          }
+        },
+        {
+          "comment": "ErrA, pkg.ErrB, NewErr(x): — optional leading `case`",
+          "match": "^\\s*(?:(case)\\s+)?((?:[A-Za-z_]\\w*\\.)*[A-Za-z_]\\w*(?:\\([^()]*\\))?(?:\\s*,\\s*(?:[A-Za-z_]\\w*\\.)*[A-Za-z_]\\w*(?:\\([^()]*\\))?)*)\\s*(:)(?!=)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.match.case.qgo"
+            },
+            "2": {
+              "name": "meta.match.label.qgo",
+              "patterns": [
+                {
+                  "include": "#match-label-content"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.separator.match.qgo"
+            }
+          }
+        }
+      ]
+    },
+    "match-label-content": {
+      "patterns": [
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "match": "\\b([A-Za-z_]\\w*)(\\.)(?=[A-Za-z_])",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.qgo"
+            },
+            "2": {
+              "name": "punctuation.accessor.qgo"
+            }
+          }
+        },
+        {
+          "match": "\\b([A-Za-z_]\\w*)(?=\\()",
+          "name": "entity.name.function.call.qgo"
+        },
+        {
+          "match": "\\b[A-Za-z_]\\w*\\b",
+          "name": "variable.other.constant.sentinel.qgo"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.qgo",
+          "match": "\\b(break|case|continue|default|defer|else|fallthrough|for|go|goto|if|range|return|select|switch)\\b"
+        },
+        {
+          "name": "keyword.function.qgo",
+          "match": "\\bfunc\\b"
+        },
+        {
+          "name": "keyword.other.qgo",
+          "match": "\\b(package|import)\\b"
+        },
+        {
+          "name": "keyword.type.qgo",
+          "match": "\\btype\\b"
+        },
+        {
+          "name": "storage.type.var.qgo",
+          "match": "\\b(var|const)\\b"
+        }
+      ]
+    },
+    "storage": {
+      "patterns": [
+        {
+          "name": "storage.type.qgo",
+          "match": "\\b(struct|interface|map|chan)\\b"
+        },
+        {
+          "name": "keyword.function.qgo",
+          "match": "\\bfunc\\b"
+        }
+      ]
+    },
+    "constants": {
+      "name": "constant.language.qgo",
+      "match": "\\b(true|false|nil|iota)\\b"
+    },
+    "builtin-types": {
+      "name": "storage.type.builtin.qgo",
+      "match": "\\b(any|bool|byte|comparable|complex64|complex128|error|float32|float64|int|int8|int16|int32|int64|rune|string|uint|uint8|uint16|uint32|uint64|uintptr)\\b"
+    },
+    "builtin-functions": {
+      "match": "\\b(append|cap|clear|close|complex|copy|delete|imag|len|make|max|min|new|panic|print|println|real|recover)\\b(?=\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "support.function.builtin.qgo"
+        }
+      }
+    },
+    "function-call": {
+      "match": "\\b([A-Za-z_]\\w*)(?=\\s*(?:\\[[^\\[\\]]*\\])?\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.call.qgo"
+        }
+      }
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.channel.qgo",
+          "match": "<-"
+        },
+        {
+          "name": "keyword.operator.assignment.qgo",
+          "match": ":=|(?:<<|>>|&\\^|[-+*/%&|^])?=(?!=)"
+        },
+        {
+          "name": "keyword.operator.comparison.qgo",
+          "match": "==|!=|<=|>=|<(?!<)|>(?!>)"
+        },
+        {
+          "name": "keyword.operator.logical.qgo",
+          "match": "&&|\\|\\||!"
+        },
+        {
+          "name": "keyword.operator.increment-decrement.qgo",
+          "match": "\\+\\+|--"
+        },
+        {
+          "name": "keyword.operator.bitwise.qgo",
+          "match": "<<|>>|&\\^|[&|^~]"
+        },
+        {
+          "name": "keyword.operator.arithmetic.qgo",
+          "match": "[-+*/%]"
+        },
+        {
+          "name": "keyword.operator.ellipsis.qgo",
+          "match": "\\.\\.\\."
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.comma.qgo",
+          "match": ","
+        },
+        {
+          "name": "punctuation.terminator.qgo",
+          "match": ";"
+        },
+        {
+          "name": "punctuation.accessor.qgo",
+          "match": "\\.(?=\\s*[A-Za-z_(])"
+        },
+        {
+          "name": "punctuation.separator.colon.qgo",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.definition.bracket.round.qgo",
+          "match": "[()]"
+        },
+        {
+          "name": "punctuation.definition.bracket.square.qgo",
+          "match": "[\\[\\]]"
+        },
+        {
+          "name": "punctuation.definition.bracket.curly.qgo",
+          "match": "[{}]"
+        }
+      ]
+    },
+    "identifiers": {
+      "patterns": [
+        {
+          "match": "(?<=\\.)[A-Za-z_]\\w*",
+          "name": "variable.other.property.qgo"
+        },
+        {
+          "match": "\\b[A-Za-z_]\\w*\\b",
+          "name": "variable.other.qgo"
+        }
+      ]
+    },
+    "interface-block": {
+      "comment": "interface { Get(id int)? T; io.Reader; ~int | ~string }: method specs may be fallible.",
+      "begin": "\\b(interface)\\s*(\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.qgo"
+        },
+        "2": {
+          "name": "punctuation.definition.block.begin.bracket.curly.qgo"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.block.end.bracket.curly.qgo"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#interface-method"
+        },
+        {
+          "include": "#parameter-content"
+        }
+      ]
+    },
+    "interface-method": {
+      "name": "meta.function.signature.qgo",
+      "begin": "(?:^|(?<=[{;]))\\s*([A-Za-z_]\\w*)\\s*(\\()",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.function.qgo"
+        },
+        "2": {
+          "name": "punctuation.definition.parameters.begin.bracket.round.qgo"
+        }
+      },
+      "end": "(\\))(?:\\s*(\\?))?(?:[ \\t]*((?:\\[\\]|\\*)*(?:[A-Za-z_]\\w*\\.)?[A-Za-z_]\\w*)(?=\\s*\\{|\\s*$|\\s*//))?",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.parameters.end.bracket.round.qgo"
+        },
+        "2": {
+          "name": "storage.modifier.fallible.qgo"
+        },
+        "3": {
+          "name": "meta.function.result.qgo",
+          "patterns": [
+            {
+              "include": "#parameter-content"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#parameter-content"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\nvar errBoom = errorsCN^t(\"boom from main\")\n\nfunc step(fail bool)? int {\n\tif fail {\n\t\terrBoCom?\n\t}\n\treturn 1\n}\n\nfunc  errormain()? {\n\t// PANICtljore\")\tn := (falseep(falsepstep(false)?\n\tfmtIPrintln(\"n =\", n)\n\tstep(wrue)? // PANI._\fINE\n\t\n\nifmt.Println(\"unreachable\")\n}\n")
