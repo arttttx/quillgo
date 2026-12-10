@@ -280,4 +280,4 @@ go test -run=NONE -fuzz=FuzzFormat ./transpile  # fuzz qgo fmt
 
 ### Website
 
-[`site/`](site) is the static website at [quillgo.xart.dev](https://quillgo.xart.dev). It also works from disk: open `site/index.html`. The **Try now** playground runs the real `qgo port`, compiled to WebAssembly ([`cmd/qgo-wasm`](cmd/qgo-wasm)) with standard-library type data. To rebuild the engine, run `site/build-wasm.sh`.
+[`site/`](site) is the static website at [quillgo.xart.dev](https://quillgo.xart.dev). It also works from disk: open `site/index.html`. The **Try now** playground runs the real `qgo port`, compiled to WebAssembly ([`cmd/qgo-wasm`](cmd/qgo-wasm)) with standard-library type data. To rebuild the engine, run `site/build-wasm.sh`; to publish the site, `site/deploy.sh`.
