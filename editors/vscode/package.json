@@ -2,8 +2,18 @@
   "name": "quillgo",
   "displayName": "QuillGo",
   "description": "QuillGo (.qgo, Go with a Rust-style `?` operator): language server (gopls proxy) with hover, completion, navigation, rename, formatting and diagnostics; highlighting, snippets, generated/backported Go previews.",
+  "icon": "icon.png",
   "version": "0.5.0",
   "publisher": "quillgo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arttttx/quillgo",
+    "directory": "editors/vscode"
+  },
+  "homepage": "https://quillgo.xart.dev",
+  "bugs": {
+    "url": "https://github.com/arttttx/quillgo/issues"
+  },
   "private": true,
   "engines": {
     "vscode": "^1.85.0"
@@ -348,6 +358,6 @@
     "test": "node --test test/",
     "check": "npm run lint && npm run typecheck && npm test",
     "vscode:prepublish": "npm run build",
-    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license"
+    "package": "vsce package --no-dependencies --skip-license"
   }
 }

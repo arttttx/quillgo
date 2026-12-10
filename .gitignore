@@ -21,3 +21,6 @@ zz_qgo_tidy_*.go
 
 # временные export data для site/build-wasm.sh
 cmd/qgo-wasm/exports/
+
+# готовый .vsix для скачивания с сайта
+!site/downloads/*.vsix

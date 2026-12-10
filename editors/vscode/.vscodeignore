@@ -9,3 +9,4 @@ package-lock.json
 .gitignore
 eslint.config.mjs
 jsconfig.json
+go.mod

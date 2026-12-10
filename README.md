@@ -218,6 +218,16 @@ Port is verified by round trips. After `backport → port` in every style, each 
   - formatting.
 - **VS Code extension** ([`editors/vscode`](editors/vscode)): syntax highlighting, snippets, an LSP client with a `qgo check` fallback, and Run/Test/Show generated/Backport commands. It also ships a JSON schema for `.qgo-style.json`.
 
+  Install it (also works in Cursor and VSCodium):
+
+  ```sh
+  go install golang.org/x/tools/gopls@latest
+  curl -LO https://quillgo.xart.dev/downloads/quillgo-0.5.0.vsix
+  code --install-extension quillgo-0.5.0.vsix
+  ```
+
+  To build it from source, run `cd editors/vscode && npm ci && npm run package`.
+
 ## AI agents and token savings
 
 [`.claude/skills/quillgo/SKILL.md`](.claude/skills/quillgo/SKILL.md) is an agent skill of about 800 tokens covering the syntax, semantics, pitfalls and CLI. Load it into your agent. Without it, models write plain `if err != nil`, which is valid but saves nothing.
