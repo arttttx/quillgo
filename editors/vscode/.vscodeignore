@@ -10,3 +10,4 @@ package-lock.json
 eslint.config.mjs
 jsconfig.json
 go.mod
+release.sh
