@@ -3,7 +3,7 @@
   "displayName": "QuillGo",
   "description": "QuillGo (.qgo, Go with a Rust-style `?` operator): language server (gopls proxy) with hover, completion, navigation, rename, formatting and diagnostics; highlighting, snippets, generated/backported Go previews.",
   "icon": "icon.png",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "MIT",
   "publisher": "quillgo",
   "repository": {
