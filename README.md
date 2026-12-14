@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="site/assets/quillgo-icon.png" alt="QuillGo" width="120">
+  <img src=".github/quillgo-icon.png" alt="QuillGo" width="120">
 </p>
 
 <h1 align="center">QuillGo</h1>
@@ -222,15 +222,27 @@ Port is verified by round trips. After `backport → port` in every style, each 
 
   ```sh
   go install golang.org/x/tools/gopls@latest
-  curl -LO https://quillgo.xart.dev/downloads/quillgo-0.5.0.vsix
-  code --install-extension quillgo-0.5.0.vsix
+  gh release download --repo arttttx/quillgo --pattern 'quillgo-*.vsix'   # or grab it from Releases
+  code --install-extension quillgo-*.vsix
   ```
 
-  To build it from source, run `cd editors/vscode && npm ci && npm run package`.
+  Every extension version is published on [Releases](https://github.com/arttttx/quillgo/releases) as `quillgo-<version>.vsix`. To build it from source, run `cd editors/vscode && npm ci && npm run package`.
 
 ## AI agents and token savings
 
-[`.claude/skills/quillgo/SKILL.md`](.claude/skills/quillgo/SKILL.md) is an agent skill of about 800 tokens covering the syntax, semantics, pitfalls and CLI. Load it into your agent. Without it, models write plain `if err != nil`, which is valid but saves nothing.
+Without help, models write plain `if err != nil`, which is valid but saves nothing. [`skills/quillgo/SKILL.md`](skills/quillgo/SKILL.md) is a skill of about 900 tokens covering the syntax, semantics, compile errors and CLI. It uses the open Agent Skills format.
+
+```sh
+# Claude Code
+/plugin install quillgo --marketplace arttttx/quillgo
+
+# Codex, Cursor, Copilot, Gemini CLI, Windsurf, opencode, Zed (shared ~/.agents/skills)
+mkdir -p ~/.agents/skills/quillgo && curl -fsSL \
+  https://raw.githubusercontent.com/arttttx/quillgo/main/skills/quillgo/SKILL.md \
+  -o ~/.agents/skills/quillgo/SKILL.md
+```
+
+See [`integrations/`](integrations) for every tool: per-agent paths, `gh skill install`, Cline, and `**/*.qgo` rule files for Cursor, Copilot, Windsurf, Cline, Kiro and `AGENTS.md`.
 
 Measured with the o200k tokenizer as a proxy:
 
@@ -278,9 +290,9 @@ go test -run=NONE -fuzz=FuzzFormat ./transpile  # fuzz qgo fmt
 - **The entire standard library** (~5,900 files) passes through the transpiler unchanged.
 - **CLI and LSP integration tests** run against a real gopls.
 
-### Website
+### Browser playground
 
-[`site/`](site) is the static website at [quillgo.xart.dev](https://quillgo.xart.dev). It also works from disk: open `site/index.html`. The **Try now** playground runs the real `qgo port`, compiled to WebAssembly ([`cmd/qgo-wasm`](cmd/qgo-wasm)) with standard-library type data. To rebuild the engine, run `site/build-wasm.sh`; to publish the site, `site/deploy.sh`.
+[`cmd/qgo-wasm`](cmd/qgo-wasm) is the real `qgo port` compiled to WebAssembly with standard-library type data. It powers the **Try now** playground on [quillgo.xart.dev](https://quillgo.xart.dev). Build it with `cmd/qgo-wasm/build.sh out/qgo-wasm.js`.
 
 ## License
 

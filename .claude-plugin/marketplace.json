@@ -1,0 +1,16 @@
+{
+  "name": "quillgo",
+  "owner": { "name": "arttttx" },
+  "description": "QuillGo: Go with a Rust-style ? operator",
+  "plugins": [
+    {
+      "name": "quillgo",
+      "source": "./",
+      "description": "Teaches Claude to write, edit and check QuillGo (.qgo) code: Go plus the ? error-propagation operator",
+      "homepage": "https://quillgo.xart.dev",
+      "repository": "https://github.com/arttttx/quillgo",
+      "license": "MIT",
+      "skills": ["./skills/"]
+    }
+  ]
+}

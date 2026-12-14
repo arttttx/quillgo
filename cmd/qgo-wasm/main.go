@@ -1,9 +1,9 @@
 //go:build js && wasm
 
-// qgo-wasm — `qgo port` для браузера (раздел Try now на сайте).
+// qgo-wasm — `qgo port` для браузера (playground «Try now» на quillgo.xart.dev).
 // Сведения о типах стандартной библиотеки вшиты (export data из go list),
 // поэтому перевод — тот же, что у CLI, с проверкой типов и самопроверкой.
-// Сборка: site/build-wasm.sh.
+// Сборка: cmd/qgo-wasm/build.sh OUT.js.
 package main
 
 import (

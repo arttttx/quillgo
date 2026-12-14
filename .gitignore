@@ -19,8 +19,6 @@ zz_qgo_tidy_*.go
 # ОС
 .DS_Store
 
-# временные export data для site/build-wasm.sh
+# временные export data для cmd/qgo-wasm/build.sh
 cmd/qgo-wasm/exports/
 
-# готовый .vsix для скачивания с сайта
-!site/downloads/*.vsix

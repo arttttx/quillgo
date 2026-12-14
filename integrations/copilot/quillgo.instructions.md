@@ -1,7 +1,7 @@
 ---
-name: quillgo
-description: Write, edit and check QuillGo code (.qgo files, or .go files with //go:build qgo): Go plus the ? error-propagation operator. Use whenever a repo contains .qgo files or `qgo` commands.
+applyTo: "**/*.qgo"
 ---
+<!-- Generated from skills/quillgo/SKILL.md by integrations/generate.sh. Do not edit. -->
 
 # QuillGo (.qgo) = Go + `?`
 
@@ -47,6 +47,7 @@ Interfaces and func types work too: `Get(id int)? User`, `type H func(r *R)?`.
 - `?` on a value that is not an error, or on a call whose last result is not `error`
 
 ## Files and tools
+- No `qgo` on PATH? `go install github.com/arttttx/quillgo/cmd/qgo@latest` (Go 1.26+).
 - `.go` files with `//go:build qgo` may use `?`; files with `//go:build !qgo` are plain-Go fallbacks.
 - `qgo check ./...` reports exact .qgo:line:col errors. Run it after edits.
 - `qgo fmt`; `qgo build|run|test|vet` take the same flags as `go`.

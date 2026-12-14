@@ -1,0 +1,9 @@
+{
+  "name": "quillgo",
+  "version": "0.1.1",
+  "description": "Teaches Claude to write, edit and check QuillGo (.qgo) code: Go plus the ? error-propagation operator",
+  "author": { "name": "arttttx" },
+  "homepage": "https://quillgo.xart.dev",
+  "repository": "https://github.com/arttttx/quillgo",
+  "license": "MIT"
+}
