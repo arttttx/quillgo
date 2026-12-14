@@ -13,15 +13,118 @@ type handler struct {
 	kind string // "", "msg", "wrap", "match"
 	text string // для "wrap" — уже с директивами позиции
 	end  int    // первый токен после обработчика (для match — индекс `{`)
+
+	// `? or v1, v2`: при ошибке вернуть эти значения вместо нулевых.
+	or    string // значения (с директивами позиции); "" — нет
+	orN   int    // число значений
+	orOff int    // позиция `or`
+	orErr string // ошибка разбора `or`
 }
 
-// parseHandler разбирает необязательный обработчик после `?` в позиции i.
+// parseHandler разбирает необязательный обработчик после `?` в позиции i:
+// "msg", ErrX или { ... }, затем необязательное `or значения`.
 func (s *state) parseHandler(i int, allowMatch bool) handler {
+	h := s.parseHandlerBase(i, allowMatch)
+	if h.kind != "match" && s.isOr(h.end) {
+		s.parseOr(&h)
+	}
+	return h
+}
+
+// isOr: в позиции j контекстное слово `or`, за которым идёт выражение
+// (а не конец оператора: тогда `or` — обычный идентификатор-сентинел).
+func (s *state) isOr(j int) bool {
+	if !s.is(j, token.IDENT) || s.toks[j].text != "or" {
+		return false
+	}
+	k := j + 1
+	if k >= len(s.toks) {
+		return false
+	}
+	switch s.toks[k].tok {
+	case token.SEMICOLON, token.RBRACE, token.RPAREN, token.RBRACK, token.COMMA, token.EOF, token.COLON, token.COMMENT:
+		return false
+	}
+	return true
+}
+
+// parseOr разбирает `or v1, v2, ...` до конца оператора.
+func (s *state) parseOr(h *handler) {
+	j := h.end
+	h.orOff = s.toks[j].off
+	depth := 0
+	k := j + 1
+	start := k
+loop:
+	for ; k < len(s.toks); k++ {
+		switch s.toks[k].tok {
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			depth++
+		case token.RPAREN, token.RBRACK:
+			depth--
+		case token.RBRACE:
+			if depth == 0 {
+				break loop
+			}
+			depth--
+		case token.SEMICOLON, token.EOF:
+			if depth == 0 {
+				break loop
+			}
+		case token.COMMENT:
+			if depth == 0 && strings.HasPrefix(s.toks[k].text, "//") {
+				break loop
+			}
+		case token.COMMA:
+			if depth == 0 {
+				h.orN++
+			}
+		case token.ILLEGAL:
+			if s.toks[k].text == "?" {
+				h.orErr = "? is not allowed in the values after or"
+			}
+		}
+	}
+	end := k
+	for end > start && s.is(end-1, token.COMMENT) {
+		end--
+	}
+	if end == start {
+		h.orErr = "expected values after or"
+	}
+	h.orN++
+	var parts []string
+	a := start
+	d := 0
+	for b := start; b <= end; b++ {
+		if b < end {
+			switch s.toks[b].tok {
+			case token.LPAREN, token.LBRACK, token.LBRACE:
+				d++
+			case token.RPAREN, token.RBRACK, token.RBRACE:
+				d--
+			}
+			if !(s.toks[b].tok == token.COMMA && d == 0) {
+				continue
+			}
+		}
+		if a < b {
+			parts = append(parts, s.dir(s.toks[a].off)+s.rangeText(a, b))
+		}
+		a = b + 1
+	}
+	h.or = strings.Join(parts, ", ")
+	h.end = end
+}
+
+func (s *state) parseHandlerBase(i int, allowMatch bool) handler {
 	j := i + 1
 	for s.is(j, token.COMMENT) && !strings.HasPrefix(s.toks[j].text, "//") {
 		j++
 	}
 	switch {
+	case s.isOr(j):
+		return handler{end: j}
 	case s.is(j, token.STRING):
 		return handler{kind: "msg", text: s.toks[j].text, end: j + 1}
 	case s.is(j, token.LBRACE) && allowMatch:
@@ -85,6 +188,20 @@ func (s *state) question(i int) int {
 	inLit := !s.inStmtCtx()
 
 	h := s.parseHandler(i, !isHeader && !inLit)
+	if h.or != "" || h.orErr != "" {
+		switch {
+		case h.orErr != "":
+			return fail("%s", h.orErr)
+		case f.panicMode:
+			return fail("? or is not allowed in main()? or init()?: an error there panics, so there is nothing to return")
+		case len(f.results) == 0:
+			return fail("? or needs a function that returns values besides the error")
+		case h.orN != len(f.results):
+			return fail("? or gives %s, but the function returns %s besides the error", plural(h.orN, "value", "values"), plural(len(f.results), "value", "values"))
+		case isHeader || inLit:
+			return fail("? or is only allowed when ? ends the statement")
+		}
+	}
 	if h.kind == "msg" || h.kind == "wrap" {
 		if s.is(h.end, token.STRING) || s.is(h.end, token.IDENT) || s.is(h.end, token.INT) {
 			return fail("unexpected %s after ? handler", s.toks[h.end].text)
@@ -246,13 +363,16 @@ func (s *state) question(i int) int {
 		if h.kind == "match" {
 			return fail("? { ... } is only allowed when ? ends the statement")
 		}
+		if h.or != "" {
+			return fail("? or is only allowed when ? ends the statement")
+		}
 		return s.hoist(i, h, id, f, info, known, opStart, opText)
 	}
 
 	lead := stmt[0].gap
 	blankAfter := s.bp != nil && s.bp.BlankAfter && s.moreCode(next)
 	if h.kind != "match" {
-		onErr := s.propagate(f, s.errExpr(h, e))
+		onErr := s.onErr(f, h, s.errExpr(h, e))
 		code := s.bpBlankBefore() + s.layout(pre, init, e, onErr, post, comment, blankAfter)
 		s.out = append(s.out[:s.stmtStart], piece{gap: lead, text: code, off: qoff, synth: true, ret: isRet})
 		s.skip(h.end - 1)
@@ -299,7 +419,7 @@ func (s *state) bpShortcut(f *frame, h handler, stmt []piece, m int, next int) (
 	}
 	x := s.userText(stmt)
 	if s.neverNil(x) {
-		return s.bpBlankBefore() + s.propagate(f, s.errExpr(h, x)), true
+		return s.bpBlankBefore() + s.onErr(f, h, s.errExpr(h, x)), true
 	}
 	if h.kind == "" && !f.panicMode && len(f.results) == 0 && !s.moreCode(next) {
 		if b := s.curBrace(); b != nil && b.kind == kindFunc {
@@ -384,7 +504,7 @@ func (s *state) varForm(i, id int, h handler, f *frame, stmt []piece, info SiteI
 		next++
 	}
 	blankAfter := s.bp != nil && s.bp.BlankAfter && s.moreCode(next)
-	code := s.bpBlankBefore() + s.layout(pre, "", e, s.propagate(f, s.errExpr(h, e)), "", comment, blankAfter)
+	code := s.bpBlankBefore() + s.layout(pre, "", e, s.onErr(f, h, s.errExpr(h, e)), "", comment, blankAfter)
 	s.out = append(s.out[:s.stmtStart], piece{gap: stmt[0].gap, text: code, off: qoff, synth: true})
 	s.skip(h.end - 1)
 	if comment != "" {
@@ -480,7 +600,7 @@ func (s *state) hoist(i int, h handler, id int, f *frame, info SiteInfo, known b
 	s.markDecl(e)
 
 	lead := s.out[s.stmtStart].gap
-	text := s.bpBlankBefore() + s.layout(pre, "", e, s.propagate(f, s.errExpr(h, e)), "", "", false)
+	text := s.bpBlankBefore() + s.layout(pre, "", e, s.onErr(f, h, s.errExpr(h, e)), "", "", false)
 	if s.bp == nil {
 		text += ";"
 		s.out[s.stmtStart].gap = " "

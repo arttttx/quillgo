@@ -282,7 +282,8 @@ type site struct {
 	owned    []*ast.Ident
 	matchSt  []ast.Stmt // форма match: тело if err != nil
 	finalRet *ast.ReturnStmt
-	trailing string // однострочный комментарий, переносимый в конец новой строки
+	trailing string     // однострочный комментарий, переносимый в конец новой строки
+	orVals   []ast.Expr // `? or v...`: ненулевые значения, возвращаемые с ошибкой
 }
 
 func (p *porter) port() ([]byte, bool) {

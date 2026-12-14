@@ -41,12 +41,9 @@ func find(db *sql.DB, id int)? string {
 	return name
 }
 
-// НЕЛЬЗЯ: частичное значение при ошибке
+// своё значение при ошибке -> ? or
 func partial(s string)? int {
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return -1, err
-	}
+	n := strconv.Atoi(s)? or -1
 	return n
 }
 

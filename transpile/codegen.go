@@ -179,6 +179,14 @@ func isIdentByte(c byte) bool {
 	return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c >= 0x80
 }
 
+// onErr — код ветки ошибки: `? or` возвращает заданные значения, иначе нулевые.
+func (s *state) onErr(f *frame, h handler, errExpr string) string {
+	if h.or != "" && !f.panicMode {
+		return "return " + h.or + ", " + errExpr
+	}
+	return s.propagate(f, errExpr)
+}
+
 func (s *state) propagate(f *frame, errExpr string) string {
 	if f.panicMode {
 		if s.bp != nil && s.bp.MainHandler == "log.Fatal" {

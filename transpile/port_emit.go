@@ -134,6 +134,9 @@ func (p *porter) emitSite(s *site) {
 	case kindWrap:
 		suffix = []any{"? ", p.spanOf(s.handlerX)}
 	}
+	if n := len(s.orVals); n > 0 {
+		suffix = append(suffix, " or ", span{p.off(s.orVals[0].Pos()), p.off(s.orVals[n-1].End())})
+	}
 	var rhs span
 	var head []any // LHS и оператор
 	if s.assign != nil {

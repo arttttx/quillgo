@@ -20,6 +20,7 @@ import (
 //	expr? "msg"      -> __qgoQm(expr, "msg")
 //	expr? ErrX       -> __qgoQw(expr, ErrX)
 //	expr? { L: ... } -> __qgoQ(expr); switch __qgoMatch { case __qgoL, L: ... }
+//	expr? ... or a, b -> __qgoOr(<expr? ...>, a, b)
 //	func f()? T      -> func f() /*?*/ T
 //
 // Результат сверяется с исходником по потоку токенов. При расхождении
@@ -253,7 +254,48 @@ func encodeQ(src []byte, all []tok) ([]byte, error) {
 		return -1
 	}
 
+	// isOr: `or` со значениями после ? (см. parseHandler в question.go)
+	isOr := func(k int) bool {
+		if !is(k, token.IDENT) || ts[k].text != "or" || k+1 >= len(ts) {
+			return false
+		}
+		switch ts[k+1].tok {
+		case token.SEMICOLON, token.RBRACE, token.RPAREN, token.RBRACK, token.COMMA, token.EOF, token.COLON:
+			return false
+		}
+		return true
+	}
 	var edits []edit
+	// addOr: `or` в k — оборачивает весь ?-операнд с обработчиком и значения в __qgoOr(...)
+	addOr := func(st, k int) {
+		if !isOr(k) {
+			return
+		}
+		d := 0
+		e := k + 1
+	scan:
+		for ; e < len(ts); e++ {
+			switch ts[e].tok {
+			case token.LPAREN, token.LBRACK, token.LBRACE:
+				d++
+			case token.RPAREN, token.RBRACK:
+				d--
+			case token.RBRACE:
+				if d == 0 {
+					break scan
+				}
+				d--
+			case token.SEMICOLON, token.EOF:
+				if d == 0 {
+					break scan
+				}
+			}
+		}
+		if e == k+1 {
+			return
+		}
+		edits = append(edits, edit{ts[k].off, ts[k].end, ","}, edit{ts[e-1].end, ts[e-1].end, ")"}, edit{ts[st].off, ts[st].off, "__qgoOr("})
+	}
 	for i, t := range ts {
 		if !isQTok(t) {
 			continue
@@ -272,8 +314,13 @@ func encodeQ(src []byte, all []tok) ([]byte, error) {
 		// обработчик
 		j := i + 1
 		switch {
+		case isOr(j):
+			edits = append(edits, edit{ts[st].off, ts[st].off, "__qgoQ("}, edit{t.off, t.end, ")"})
+			addOr(st, j)
+			continue
 		case is(j, token.STRING):
 			edits = append(edits, edit{ts[st].off, ts[st].off, "__qgoQm("}, edit{t.off, ts[j].off, ", "}, edit{ts[j].end, ts[j].end, ")"})
+			addOr(st, j+1)
 			continue
 		case is(j, token.IDENT):
 			k := j + 1
@@ -291,6 +338,7 @@ func encodeQ(src []byte, all []tok) ([]byte, error) {
 				break
 			}
 			edits = append(edits, edit{ts[st].off, ts[st].off, "__qgoQw("}, edit{t.off, ts[j].off, ", "}, edit{ts[k-1].end, ts[k-1].end, ")"})
+			addOr(st, k)
 			continue
 		case is(j, token.LBRACE) && !inHeaderAt(ts, st) && isMatchBlock(ts, j, match):
 			edits = append(edits, edit{ts[st].off, ts[st].off, "__qgoQ("}, edit{t.off, t.end, "); switch __qgoMatch"})
@@ -458,7 +506,7 @@ func decodeQ(out []byte) ([]byte, error) {
 		return -1
 	}
 	for i, t := range toks {
-		if t.tok != token.IDENT || !strings.HasPrefix(t.text, "__qgoQ") || i+1 >= len(toks) || toks[i+1].tok != token.LPAREN {
+		if t.tok != token.IDENT || !(strings.HasPrefix(t.text, "__qgoQ") || t.text == "__qgoOr") || i+1 >= len(toks) || toks[i+1].tok != token.LPAREN {
 			continue
 		}
 		open := i + 1
@@ -467,6 +515,25 @@ func decodeQ(out []byte) ([]byte, error) {
 			return nil, errors.New("qgo fmt: internal error: unbalanced marker")
 		}
 		switch t.text {
+		case "__qgoOr":
+			// первая запятая верхнего уровня отделяет ?-выражение от значений
+			comma, d := -1, 0
+			for k := open + 1; k < close && comma < 0; k++ {
+				switch toks[k].tok {
+				case token.LPAREN, token.LBRACK, token.LBRACE:
+					d++
+				case token.RPAREN, token.RBRACK, token.RBRACE:
+					d--
+				case token.COMMA:
+					if d == 0 {
+						comma = k
+					}
+				}
+			}
+			if comma < 0 {
+				return nil, errors.New("qgo fmt: internal error: or marker without values")
+			}
+			edits = append(edits, edit{t.off, toks[open].end, ""}, edit{toks[comma].off, toks[comma].end, " or"}, edit{toks[close].off, toks[close].end, ""})
 		case "__qgoQ":
 			edits = append(edits, edit{t.off, toks[open].end, ""}, edit{toks[close].off, toks[close].end, "?"})
 		case "__qgoQm", "__qgoQw":

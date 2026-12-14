@@ -5,6 +5,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"maps"
 	"strconv"
 	"strings"
 )
@@ -367,6 +368,9 @@ func (p *porter) keptSpans(s *site) []span {
 	} else if as, ok := s.ifs.Init.(*ast.AssignStmt); ok {
 		out = append(out, p.spanOf(as.Rhs[0]))
 	}
+	if n := len(s.orVals); n > 0 {
+		out = append(out, span{p.off(s.orVals[0].Pos()), p.off(s.orVals[n-1].End())})
+	}
 	for _, st := range s.matchSt {
 		switch v := st.(type) {
 		case *ast.IfStmt:
@@ -391,16 +395,62 @@ func (p *porter) classifyReturn(s *site, r *ast.ReturnStmt) *site {
 	if len(r.Results) != len(fc.results)+1 {
 		return nil
 	}
+	saved := maps.Clone(p.zeroRefs)
+	allZero := true
 	for k, x := range r.Results[:len(fc.results)] {
 		if !p.isZero(x, fc.resTypes[k]) {
+			allZero = false
+		}
+	}
+	if !allZero {
+		// `return -1, err` -> `? or -1`: значения вычисляются только при ошибке,
+		// как и в исходнике; нельзя лишь ссылаться на err и на переменные,
+		// которые объявляет сама проверяемая операция.
+		p.zeroRefs = saved
+		vals := r.Results[:len(fc.results)]
+		if !p.orAllowed(s, vals) {
 			p.stats.skip("non-zero values returned with the error", 1)
 			return nil
 		}
+		s.orVals = vals
 	}
 	if !p.errExpr(s, r.Results[len(r.Results)-1]) {
 		return nil
 	}
 	return s
+}
+
+// orAllowed: значения можно перенести в `? or ...`.
+func (p *porter) orAllowed(s *site, vals []ast.Expr) bool {
+	banned := map[types.Object]bool{s.obj: true}
+	var as *ast.AssignStmt
+	if s.assign != nil {
+		as = s.assign
+	} else if a, ok := s.ifs.Init.(*ast.AssignStmt); ok {
+		as = a
+	}
+	if as != nil {
+		for _, x := range as.Lhs {
+			if id, ok := x.(*ast.Ident); ok {
+				if o := p.info.Defs[id]; o != nil {
+					banned[o] = true
+				}
+				if o := p.info.Uses[id]; o != nil {
+					banned[o] = true // x, err = f(): `? or x` вернул бы уже изменённый x
+				}
+			}
+		}
+	}
+	ok := true
+	for _, v := range vals {
+		ast.Inspect(v, func(n ast.Node) bool {
+			if id, isID := n.(*ast.Ident); isID && banned[p.info.Uses[id]] {
+				ok = false
+			}
+			return ok
+		})
+	}
+	return ok
 }
 
 // errExpr разбирает выражение ошибки: err, fmt.Errorf("msg: %w", err),

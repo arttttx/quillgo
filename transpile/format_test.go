@@ -67,6 +67,18 @@ func TestFormatCanonical(t *testing.T) {
 	}
 }
 
+func TestFormatOr(t *testing.T) {
+	in := "package p\nfunc f(s string)? (int,bool) {\n  n:=strconv.Atoi(s)?   \"msg\"   or   8080,false // c\n  m := g()? ErrX or User{\n      Name:\"g\",\n  }, true\n  return n,m\n}\nfunc h(s string)? int { return strconv.Atoi(s)?   or -1 }\n"
+	want := "package p\n\nfunc f(s string)? (int, bool) {\n\tn := strconv.Atoi(s)? \"msg\" or 8080, false // c\n\tm := g()? ErrX or User{\n\t\tName: \"g\",\n\t}, true\n\treturn n, m\n}\nfunc h(s string)? int { return strconv.Atoi(s)? or -1 }\n"
+	got, err := Format([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestFormatPlainGo(t *testing.T) {
 	got, err := Format([]byte("package p\nfunc f( ) {x:=1;_=x}\n"))
 	if err != nil || !strings.Contains(string(got), "x := 1") {

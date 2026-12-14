@@ -1,0 +1,32 @@
+package main
+
+import "strconv"
+
+func count(s string)? (int, string) {
+	n := strconv.Atoi(s)? or 1 // ERROR:22 "\? or gives 1 value, but the function returns 2 values besides the error"
+	return n, ""
+}
+
+func inExpr(s string)? int {
+	return 1 + strconv.Atoi(s)? or 2 // ERROR:28 "\? or is only allowed when \? ends the statement"
+}
+
+func noResults(s string)? {
+	strconv.Atoi(s)? or 1 // ERROR:17 "\? or needs a function that returns values besides the error"
+}
+
+func nested(s string)? int {
+	n := strconv.Atoi(s)? or strconv.Atoi("1")? // ERROR:22 "\? is not allowed in the values after or"
+	return n
+}
+
+func header(s string)? int {
+	if n := strconv.Atoi(s)? or 1; n > 0 { // ERROR:25 "\? or is only allowed when \? ends the statement"
+		return n
+	}
+	return 0
+}
+
+func main()? {
+	strconv.Atoi("x")? or 1 // ERROR:19 "\? or is not allowed in main\(\)\? or init\(\)\?: an error there panics, so there is nothing to return"
+}

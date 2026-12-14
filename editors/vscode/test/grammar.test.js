@@ -77,3 +77,17 @@ for (const name of fs.existsSync(examples) ? fs.readdirSync(examples) : []) {
     assert.ok(n > 0);
   });
 }
+
+test('? or values', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'fixtures', `edge${N.EXT}`), 'utf8');
+  const toks = await tokenize(src);
+  const lines = src.split('\n');
+  const at = (needle) => lines.findIndex(l => l.includes(needle)) + 1;
+  const OR = `keyword.control.try.or.${L}`;
+  expectScope(toks, at('? or 8080'), 'or', OR);
+  expectScope(toks, at('? "parse" or 1'), 'or', OR);
+  expectScope(toks, at('? ErrBad or 2'), 'or', OR);
+  expectScope(toks, at('? ErrBad or 2'), 'ErrBad', `variable.other.constant.sentinel.${L}`);
+  // `or` with nothing after it is a sentinel named or, not the keyword
+  expectScope(toks, lines.findIndex(l => l.trimEnd().endsWith('? or')) + 1, 'or', OR, false);
+});

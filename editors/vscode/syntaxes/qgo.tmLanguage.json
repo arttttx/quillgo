@@ -501,8 +501,20 @@
     "try-handlers": {
       "patterns": [
         {
+          "comment": "f()? or 8080 — on error return these values with the error",
+          "match": "(\\?)[ \\t]*(or)\\b(?=[ \\t]*[^\\s;)\\]},:])",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.try.qgo keyword.control.flow.try.qgo"
+            },
+            "2": {
+              "name": "keyword.control.try.or.qgo"
+            }
+          }
+        },
+        {
           "comment": "f()? \"context\" — message wrap",
-          "match": "(\\?)[ \\t]*(\"(?:[^\"\\\\]|\\\\.)*\"|`[^`]*`)",
+          "match": "(\\?)[ \\t]*(\"(?:[^\"\\\\]|\\\\.)*\"|`[^`]*`)(?:[ \\t]+(or)\\b)?",
           "captures": {
             "1": {
               "name": "keyword.operator.try.qgo keyword.control.flow.try.qgo"
@@ -514,12 +526,15 @@
                   "include": "#string-escapes"
                 }
               ]
+            },
+            "3": {
+              "name": "keyword.control.try.or.qgo"
             }
           }
         },
         {
           "comment": "f()? ErrX / f()? pkg.ErrX / f()? NewErr(...) — sentinel wrap (Go keywords are not identifiers, so they are excluded)",
-          "match": "(\\?)[ \\t]*(?!(?:break|case|chan|const|continue|default|defer|else|fallthrough|for|func|go|goto|if|import|interface|map|package|range|return|select|struct|switch|type|var)\\b)((?:([A-Za-z_]\\w*)(\\.))*([A-Za-z_]\\w*))\\b",
+          "match": "(\\?)[ \\t]*(?!(?:or\\b[ \\t]*[^\\s;)\\]},:])|(?:break|case|chan|const|continue|default|defer|else|fallthrough|for|func|go|goto|if|import|interface|map|package|range|return|select|struct|switch|type|var)\\b)((?:([A-Za-z_]\\w*)(\\.))*([A-Za-z_]\\w*))\\b(?:[ \\t]+(or)\\b)?",
           "captures": {
             "1": {
               "name": "keyword.operator.try.qgo keyword.control.flow.try.qgo"
@@ -535,6 +550,9 @@
             },
             "5": {
               "name": "variable.other.constant.sentinel.qgo"
+            },
+            "6": {
+              "name": "keyword.control.try.or.qgo"
             }
           }
         }

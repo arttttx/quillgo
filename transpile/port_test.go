@@ -177,8 +177,8 @@ func TestPortSoundness(t *testing.T) {
 	}
 	got, _ := portFile(t, "testdata/port/soundness/input.go", PortOptions{})
 	for _, must := range []string{
-		"return []int{}, err", // пустой срез — не nil: `?` вернул бы nil
-		"return 0, err",       // any(0) != nil
+		"strconv.Atoi(s)? or []int{}", // пустой срез — не nil: голый `?` вернул бы nil
+		"strconv.Atoi(s)? or 0",       // any(0) != nil
 		"func deleg(s string) (int, error) {",
 		"return strconv.Atoi(s)", // делегирование остаётся Go
 		"(<-ch)?",                // ? относится ко всему выражению
@@ -189,8 +189,8 @@ func TestPortSoundness(t *testing.T) {
 		}
 	}
 	// частичный результат в изменённой переменной (поле, индекс, ++, &, метод)
-	// возвращается явно, а не заменяется нулём через `?`
-	if n := strings.Count(got, "return res, err"); n != 5 {
-		t.Errorf("want 5 explicit `return res, err`, got %d in:\n%s", n, got)
+	// возвращается через `? or res`, а не заменяется нулём голым `?`
+	if n := strings.Count(got, "? or res"); n != 5 {
+		t.Errorf("want 5 `? or res`, got %d in:\n%s", n, got)
 	}
 }

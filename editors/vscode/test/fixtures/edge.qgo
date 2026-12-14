@@ -57,3 +57,11 @@ type Store interface {
 func run() {
 	go func() { work()? }()
 }
+
+func orForms(s string)? (int, bool) {
+	n := strconv.Atoi(s)? or 8080, false
+	m := strconv.Atoi(s)? "parse" or 1, true
+	k := strconv.Atoi(s)? ErrBad or 2, true
+	strconv.Atoi(s)? or
+	return n + m + k, true
+}

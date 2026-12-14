@@ -5,18 +5,12 @@ import (
 )
 
 func list(s string)? []int {
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return []int{}, err
-	}
+	n := strconv.Atoi(s)? or []int{}
 	return []int{n}
 }
 
 func anyv(s string)? any {
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return 0, err
-	}
+	n := strconv.Atoi(s)? or 0
 	return n
 }
 
@@ -55,10 +49,7 @@ func (a *acc) bump() { a.n++ }
 func fieldAppend(xs []string)? acc {
 	var res acc
 	for _, s := range xs {
-		v, err := strconv.Atoi(s)
-		if err != nil {
-			return res, err
-		}
+		v := strconv.Atoi(s)? or res
 		res.items = append(res.items, v)
 	}
 	return res
@@ -67,10 +58,7 @@ func fieldAppend(xs []string)? acc {
 func fieldInc(s string)? acc {
 	var res acc
 	res.n++
-	v, err := strconv.Atoi(s)
-	if err != nil {
-		return res, err
-	}
+	v := strconv.Atoi(s)? or res
 	res.arr[0] = v
 	return res
 }
@@ -79,10 +67,7 @@ func fieldAddr(s string)? acc {
 	var res acc
 	p := &res.inner.k
 	*p = 1
-	v, err := strconv.Atoi(s)
-	if err != nil {
-		return res, err
-	}
+	v := strconv.Atoi(s)? or res
 	res.n = v
 	return res
 }
@@ -90,10 +75,7 @@ func fieldAddr(s string)? acc {
 func fieldMethod(s string)? acc {
 	var res acc
 	res.bump()
-	v, err := strconv.Atoi(s)
-	if err != nil {
-		return res, err
-	}
+	v := strconv.Atoi(s)? or res
 	res.n += v
 	return res
 }
@@ -101,10 +83,7 @@ func fieldMethod(s string)? acc {
 func arrIndex(s string)? [2]int {
 	var res [2]int
 	res[1] = 5
-	v, err := strconv.Atoi(s)
-	if err != nil {
-		return res, err
-	}
+	v := strconv.Atoi(s)? or res
 	res[0] = v
 	return res
 }

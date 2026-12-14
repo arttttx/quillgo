@@ -103,6 +103,7 @@ QuillGo and Go packages can import each other freely. Local qgo dependencies are
 | `err?`, `errors.New("x")?` | return an error explicitly |
 | `f()? "context"` | `fmt.Errorf("context: %w", err)` |
 | `f()? ErrX` | `fmt.Errorf("%w: %w", ErrX, err)`, so both `errors.Is(err, ErrX)` and the cause match |
+| `f()? or 8080`, `f()? "ctx" or -1, ""` | on error, return these values instead of zero values, plus the (wrapped) error. They are evaluated only on the error path |
 | `f()? { ErrA, ErrB: ... default: ... }` | match with `errors.Is`; `err` is in scope; unmatched errors propagate |
 | `func main()?` / `func init()?` | signature unchanged; an error calls `panic(err)` |
 
@@ -202,8 +203,9 @@ qgo port -main=panic ./cmd/app # also turn log.Fatal(err) in main into main()? (
 | `func f() (T, error)`, `return x, nil` | `func f()? T`, `return x` | unnamed results |
 | `panic(err)` in `main` | `func main()?` | exactly the `main()?` semantics |
 | `var zero T` … `return zero, err` | `f()?` | `zero` is never modified |
+| `if err != nil { return -1, err }` | `f()? or -1` | values don't read `err` or what the call assigns |
 
-These stay as Go: partial results on error (`return -1, err`), `err` used after the check (logging, retries, deferred closures), named results, custom error formats, and `log.Fatal` without `-main=panic`.
+These stay as Go: values that read `err` or the call's own results (`return n, err`), `err` used after the check (logging, retries, deferred closures), named results, custom error formats, and `log.Fatal` without `-main=panic`.
 
 Comments on removed lines are moved, or the check is left untouched if they can't be. Imports, `var err error` and `var zero T` that become unused are removed.
 

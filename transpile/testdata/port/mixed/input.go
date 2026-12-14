@@ -53,7 +53,7 @@ func find(db *sql.DB, id int) (string, error) {
 	return name, nil
 }
 
-// НЕЛЬЗЯ: частичное значение при ошибке
+// своё значение при ошибке -> ? or
 func partial(s string) (int, error) {
 	n, err := strconv.Atoi(s)
 	if err != nil {

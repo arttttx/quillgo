@@ -28,6 +28,8 @@ Handlers (placed after `?`):
 ```go
 cfg := load(p)? "load config"    // fmt.Errorf("load config: %w", err)
 row := q.Scan()? ErrDB           // fmt.Errorf("%w: %w", ErrDB, err); errors.Is works for both
+n := strconv.Atoi(s)? or 8080       // on error: return 8080, err (values instead of zeros)
+n := strconv.Atoi(s)? "port" or -1  // handlers combine with or; or values must not use err
 user := db.Get(id)? {            // only at the end of a statement
 sql.ErrNoRows:                   // errors.Is; several labels allowed: A, B:
 	return nil, ErrNotFound
@@ -44,7 +46,7 @@ Interfaces and func types work too: `Get(id int)? User`, `type H func(r *R)?`.
 - `?` in a `for` clause, in an `else if` condition, or right of `&&`/`||`
 - `defer f()?` / `go f()?` (the error would be lost; use a closure)
 - named results in `?` functions; identifiers starting with `__qgo`; redeclaring `nil`
-- `? {...}` inside an expression or an if/switch header
+- `? {...}` or `? or ...` inside an expression or an if/switch header; `? or` in main()?
 - `?` on a value that is not an error, or on a call whose last result is not `error`
 
 ## Files and tools

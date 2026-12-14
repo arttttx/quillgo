@@ -1,0 +1,119 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+)
+
+var fails int
+
+func expect(name string, got, want any) {
+	if fmt.Sprintf("%#v", got) != fmt.Sprintf("%#v", want) {
+		fails++
+		fmt.Printf("FAIL %s: got %#v, want %#v\n", name, got, want)
+	}
+}
+
+var ErrBad = errors.New("bad")
+
+type User struct{ Name string }
+
+var calls int
+
+func fallback() int { calls++; return 99 }
+
+func port(s string)? int {
+	n := strconv.Atoi(s)? or 8080
+	return n
+}
+
+func portMsg(s string)? int {
+	n := strconv.Atoi(s)? "parse port" or 8080 // trailing comment
+	return n
+}
+
+func portSentinel(s string)? int {
+	n := strconv.Atoi(s)? ErrBad or -1
+	return n
+}
+
+func multi(s string)? (User, bool) {
+	n := strconv.Atoi(s)? or User{
+		Name: "guest",
+	}, false
+	return User{Name: strconv.Itoa(n)}, true
+}
+
+func ret(s string)? int { return strconv.Atoi(s)? or -1 }
+
+func stmt(s string)? string {
+	strconv.Atoi(s)? or "fallback"
+	return "ok"
+}
+
+func varForm(s string)? int {
+	var n int = strconv.Atoi(s)? or 7
+	return n
+}
+
+func explicit(bad bool)? int {
+	if bad {
+		errors.New("x")? or 42
+	}
+	return 0
+}
+
+// the values are evaluated only on the error path
+func lazy(s string)? int {
+	n := strconv.Atoi(s)? or fallback()
+	return n
+}
+
+// a value from before the call is returned as it is at that moment
+func current(s string)? []int {
+	acc := []int{1}
+	acc = append(acc, 2)
+	n := strconv.Atoi(s)? or acc
+	return append(acc, n)
+}
+
+func anyVal(s string)? any {
+	n := strconv.Atoi(s)? or 0
+	return n
+}
+
+func main() {
+	n, err := port("x")
+	expect("port fail", []any{n, err != nil}, []any{8080, true})
+	n, err = port("9")
+	expect("port ok", []any{n, err}, []any{9, nil})
+	n, err = portMsg("x")
+	expect("portMsg", []any{n, fmt.Sprint(err)}, []any{8080, `parse port: strconv.Atoi: parsing "x": invalid syntax`})
+	n, err = portSentinel("x")
+	expect("portSentinel", []any{n, errors.Is(err, ErrBad)}, []any{-1, true})
+	u, ok, err := multi("x")
+	expect("multi fail", []any{u, ok, err != nil}, []any{User{"guest"}, false, true})
+	u, ok, err = multi("5")
+	expect("multi ok", []any{u, ok, err}, []any{User{"5"}, true, nil})
+	n, err = ret("x")
+	expect("ret", []any{n, err != nil}, []any{-1, true})
+	s, err := stmt("x")
+	expect("stmt", []any{s, err != nil}, []any{"fallback", true})
+	n, err = varForm("x")
+	expect("varForm", []any{n, err != nil}, []any{7, true})
+	n, err = explicit(true)
+	expect("explicit", []any{n, fmt.Sprint(err)}, []any{42, "x"})
+	n, _ = lazy("3")
+	expect("lazy ok", []any{n, calls}, []any{3, 0})
+	n, _ = lazy("x")
+	expect("lazy fail", []any{n, calls}, []any{99, 1})
+	xs, err := current("x")
+	expect("current", []any{xs, err != nil}, []any{[]int{1, 2}, true})
+	a, err := anyVal("x")
+	expect("anyVal", []any{a, err != nil}, []any{0, true})
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}
