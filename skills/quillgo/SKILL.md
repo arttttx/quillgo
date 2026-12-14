@@ -10,7 +10,7 @@ All valid Go is valid QuillGo. Add only what is described here.
 ## Fallible functions
 `func f(a A)? T {` means `(T, error)`; `? (A, B)` means `(A, B, error)`; a bare `?` means `error`.
 Inside such a function:
-- `return v` returns `v, nil`. A bare return, or falling off the end, returns `nil`.
+- `return v` returns `v, nil`, even if `v` is `nil` or an `error` (`func f()? any { return nil }` is `nil, nil`). A bare return, or falling off the end, returns `nil`.
 - `return v, err` (one value more than T) is returned as written. Use it for explicit errors.
 - On error, `?` returns zero values for every result. Partial results are discarded.
 
@@ -42,7 +42,7 @@ Interfaces and func types work too: `Get(id int)? User`, `type H func(r *R)?`.
 - `?` in a function without `?` in its signature, or at package level
 - `?` in a `for` clause, in an `else if` condition, or right of `&&`/`||`
 - `defer f()?` / `go f()?` (the error would be lost; use a closure)
-- named results in `?` functions; identifiers starting with `__qgo`
+- named results in `?` functions; identifiers starting with `__qgo`; redeclaring `nil`
 - `? {...}` inside an expression or an if/switch header
 - `?` on a value that is not an error, or on a call whose last result is not `error`
 

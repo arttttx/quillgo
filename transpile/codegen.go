@@ -106,6 +106,8 @@ func (s *state) zero(f *frame, k int) string {
 		return kind
 	case "{}":
 		return t + "{}"
+	case "alias{}":
+		return s.zeroAlias(t) + "{}"
 	case "var":
 		if s.bp != nil && s.bp.GenericZero == "var" {
 			return s.zeroVar(f, t)
@@ -113,6 +115,43 @@ func (s *state) zero(f *frame, k int) string {
 		return "*new(" + t + ")"
 	}
 	return zeroValue(t)
+}
+
+// zeroAlias — псевдоним уровня пакета для типа результата, имя которого
+// перекрыто внутри функции (см. shadowedResult). Объявляется в конце файла.
+func (s *state) zeroAlias(t string) string {
+	for _, a := range s.zeroAliases {
+		if a[1] == t {
+			return a[0]
+		}
+	}
+	var name string
+	if s.bp == nil {
+		name = fmt.Sprintf("__qgoZT%d", len(s.zeroAliases))
+	} else {
+		// backport: читаемое имя, не занятое в файле
+		used := map[string]bool{}
+		for _, tk := range s.toks {
+			if tk.tok == token.IDENT {
+				used[tk.text] = true
+			}
+		}
+		for _, a := range s.zeroAliases {
+			used[a[0]] = true
+		}
+		for i := 0; ; i++ {
+			name = "zeroValueType"
+			if i > 0 {
+				name += strconv.Itoa(i + 1)
+			}
+			if !used[name] {
+				break
+			}
+		}
+	}
+	s.zeroAliases = append(s.zeroAliases, [2]string{name, t})
+	s.changed = true
+	return name
 }
 
 // zeroVar — имя переменной `var zero T` (объявляется в начале тела функции).

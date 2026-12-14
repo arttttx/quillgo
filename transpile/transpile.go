@@ -195,6 +195,8 @@ type state struct {
 	needFmt    bool
 	needLog    bool
 
+	zeroAliases [][2]string // имя -> тип (shadowedResult)
+
 	bp        *Style            // backport
 	aliases   map[string]string // backport: путь -> алиас (имя пакета перекрыто в функции)
 	imported  map[string]string // путь -> имя (для backport: errors/fmt/log)
@@ -256,6 +258,13 @@ func Source(src []byte, opts Options) (*Result, error) {
 		body.WriteString(p.text)
 		if p.synth {
 			needDir = true
+		}
+	}
+	for _, a := range s.zeroAliases {
+		if s.bp != nil {
+			fmt.Fprintf(&body, "\n\n// %s is the zero value's type, named here because its own name is shadowed where it is needed.\ntype %s = %s\n", a[0], a[0], a[1])
+		} else {
+			fmt.Fprintf(&body, "\n\ntype %s = %s\n", a[0], a[1])
 		}
 	}
 	code := []byte(body.String())

@@ -1,0 +1,12 @@
+package main
+
+import "errors"
+
+func f()? int {
+	nil := 0 // ERROR:2 "nil cannot be redeclared in QuillGo code: \? compares and returns errors with the predeclared nil"
+	_ = nil
+	errors.New("x")?
+	return 1
+}
+
+func main()? { f()? }

@@ -91,6 +91,10 @@ func Package(qgoFiles, goFiles []File, imp ImporterFunc) *PackageResult {
 	for _, f := range qgoFiles {
 		funcs[f.Name] = analyzeFuncs(c, f)
 	}
+	if ds := redeclaredNil(c, qgoFiles); len(ds) > 0 {
+		res.Generated, res.Diags = gen, ds
+		return res
+	}
 
 	// Проход B: с арностью и диагностиками.
 	gen, _, diags, soft := transpileAll(qgoFiles, siteInfo, funcs)
@@ -244,14 +248,15 @@ func analyzeFuncs(c *checked, f File) map[int]FuncInfo {
 	ast.Inspect(af, func(n ast.Node) bool {
 		var body *ast.BlockStmt
 		var sig *types.Signature
+		var ft *ast.FuncType
 		switch d := n.(type) {
 		case *ast.FuncDecl:
-			body = d.Body
+			body, ft = d.Body, d.Type
 			if obj, ok := c.info.Defs[d.Name]; ok && obj != nil {
 				sig, _ = obj.Type().(*types.Signature)
 			}
 		case *ast.FuncLit:
-			body = d.Body
+			body, ft = d.Body, d.Type
 			if tv, ok := c.info.Types[d]; ok {
 				sig, _ = tv.Type.(*types.Signature)
 			}
@@ -267,7 +272,11 @@ func analyzeFuncs(c *checked, f File) map[int]FuncInfo {
 		res := sig.Results()
 		kinds := make([]string, 0, res.Len())
 		for k := 0; k < res.Len(); k++ {
-			kinds = append(kinds, zeroKind(res.At(k).Type()))
+			kind := zeroKind(res.At(k).Type())
+			if kind == "{}" && shadowedResult(c.info, ft, body, k) && !hasTypeParam(res.At(k).Type(), 0) {
+				kind = "alias{}"
+			}
+			kinds = append(kinds, kind)
 		}
 		term := false
 		if n := len(body.List); res.Len() == 1 && n >= 2 {
@@ -277,6 +286,104 @@ func analyzeFuncs(c *checked, f File) map[int]FuncInfo {
 		return true
 	})
 	return out
+}
+
+// shadowedResult сообщает, перекрыто ли внутри функции (параметром или
+// локальным объявлением) какое-либо имя из записи k-го типа результата:
+// `func f(Point int)? Point` или `time := ...` в функции, возвращающей time.Time.
+// Тогда запись T{} в теле означала бы другое, и нулевое значение
+// записывается через псевдоним типа уровня пакета.
+func shadowedResult(info *types.Info, ft *ast.FuncType, body *ast.BlockStmt, k int) bool {
+	if ft == nil || ft.Results == nil || body == nil {
+		return false
+	}
+	var expr ast.Expr
+	i := 0
+	for _, fld := range ft.Results.List {
+		n := max(len(fld.Names), 1)
+		if k < i+n {
+			expr = fld.Type
+			break
+		}
+		i += n
+	}
+	if expr == nil {
+		return false
+	}
+	names := map[string]bool{}
+	ast.Inspect(expr, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.SelectorExpr:
+			ast.Inspect(x.X, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok {
+					names[id.Name] = true
+				}
+				return true
+			})
+			return false
+		case *ast.Ident:
+			names[x.Name] = true
+		case *ast.Field:
+			// имена полей анонимной структуры не ссылаются на объекты
+			if x.Type != nil {
+				ast.Inspect(x.Type, func(n ast.Node) bool {
+					if id, ok := n.(*ast.Ident); ok {
+						names[id.Name] = true
+					}
+					return true
+				})
+			}
+			return false
+		}
+		return true
+	})
+	from, to := ft.Params.Pos(), body.End()
+	for id, obj := range info.Defs {
+		if obj != nil && names[id.Name] && id.Pos() >= from && id.Pos() < to {
+			return true
+		}
+	}
+	return false
+}
+
+// hasTypeParam: тип ссылается на параметр типа (тогда псевдоним уровня пакета невозможен).
+func hasTypeParam(t types.Type, depth int) bool {
+	if depth > 16 {
+		return true
+	}
+	switch x := t.(type) {
+	case *types.TypeParam:
+		return true
+	case *types.Named:
+		for a := range x.TypeArgs().Types() {
+			if hasTypeParam(a, depth+1) {
+				return true
+			}
+		}
+		return false
+	case *types.Alias:
+		return hasTypeParam(types.Unalias(x), depth+1)
+	case *types.Pointer:
+		return hasTypeParam(x.Elem(), depth+1)
+	case *types.Slice:
+		return hasTypeParam(x.Elem(), depth+1)
+	case *types.Array:
+		return hasTypeParam(x.Elem(), depth+1)
+	case *types.Map:
+		return hasTypeParam(x.Key(), depth+1) || hasTypeParam(x.Elem(), depth+1)
+	case *types.Chan:
+		return hasTypeParam(x.Elem(), depth+1)
+	case *types.Struct:
+		for i := range x.NumFields() {
+			if hasTypeParam(x.Field(i).Type(), depth+1) {
+				return true
+			}
+		}
+		return false
+	case *types.Signature, *types.Interface:
+		return true // консервативно
+	}
+	return false
 }
 
 func zeroKind(t types.Type) string {
@@ -350,6 +457,26 @@ func Backport(qgoFiles, goFiles []File, imp ImporterFunc, style Style) (map[stri
 
 // handlerChecks: sentinel в `f()? X` должен быть ошибкой
 // (иначе fmt.Errorf("%w") молча собирается, а ловит это только vet).
+// redeclaredNil: сгенерированный код сравнивает ошибки с nil и возвращает
+// nil, поэтому в QuillGo-файлах nil нельзя переобъявлять.
+func redeclaredNil(c *checked, qgoFiles []File) Diagnostics {
+	var ds Diagnostics
+	for _, f := range qgoFiles {
+		af := c.files[f.Name+".go"]
+		if af == nil {
+			continue
+		}
+		ast.Inspect(af, func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok && id.Name == "nil" && c.info.Defs[id] != nil {
+				ds = append(ds, Diagnostic{Pos: c.fset.Position(id.Pos()), Msg: "nil cannot be redeclared in QuillGo code: ? compares and returns errors with the predeclared nil"})
+			}
+			return true
+		})
+	}
+	sortDiags(ds)
+	return ds
+}
+
 func handlerChecks(c *checked) Diagnostics {
 	var ds Diagnostics
 	if c == nil || c.pkg == nil {

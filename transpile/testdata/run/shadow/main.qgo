@@ -1,0 +1,121 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+var fails int
+
+func expect(name string, got, want any) {
+	if fmt.Sprintf("%#v", got) != fmt.Sprintf("%#v", want) {
+		fails++
+		fmt.Printf("FAIL %s: got %#v, want %#v\n", name, got, want)
+	}
+}
+
+var errBoom = errors.New("boom")
+
+func fail(b bool)? int {
+	if b {
+		return 0, errBoom
+	}
+	return 1
+}
+
+type Point struct{ X, Y int }
+type Shape interface{ Area() float64 }
+type MyErr struct{ msg string }
+
+func (e *MyErr) Error() string { return e.msg }
+
+// `return nil` and single values in any-like results are values, not errors.
+func anyNil()? any                  { return nil }
+func ifaceNil()? interface{}        { return nil }
+func shapeNil()? Shape              { return nil }
+func errValue()? error              { return errBoom }
+func errExplicit()? error           { return nil, errBoom }
+func myErrNil()? *MyErr             { return nil }
+func anyPair()? (any, any)          { return nil, nil }
+func anyPairErr()? (any, any)       { return nil, nil, errBoom }
+func getAny(b bool)? any            { fail(b)?; return 42 }
+func useAny(b bool)? int            { return getAny(b)?.(int) + 1 }
+func zGenErr[T any](b bool, v T)? T { fail(b)?; return v }
+
+// A parameter or local shadows a name used in the result type.
+func paramShadow(Point int, b bool)? Point {
+	fail(b)?
+	return struct{ X, Y int }{Point, Point}
+}
+func localShadow(b bool)? time.Time {
+	time := 5
+	_ = time
+	fail(b)?
+	return epoch()
+}
+func anonShadow(b bool)? struct{ D time.Duration } {
+	time := "x"
+	_ = time
+	fail(b)?
+	return three()
+}
+func closureShadow(b bool)? (strings.Builder, Point) {
+	get := func()? Point {
+		Point := 2
+		_ = Point
+		fail(b)?
+		return struct{ X, Y int }{1, 1}
+	}
+	p := get()?
+	strings := 0
+	_ = strings
+	return emptyBuilder(), p
+}
+func epoch() time.Time              { return time.Unix(0, 0).UTC() }
+func emptyBuilder() strings.Builder { return strings.Builder{} }
+
+func main() {
+	v, err := anyNil()
+	expect("anyNil", []any{v, err}, []any{nil, nil})
+	v, err = ifaceNil()
+	expect("ifaceNil", []any{v, err}, []any{nil, nil})
+	s, err := shapeNil()
+	expect("shapeNil", []any{s, err}, []any{nil, nil})
+	e, err := errValue()
+	expect("errValue", []any{e, err}, []any{errBoom, nil})
+	e, err = errExplicit()
+	expect("errExplicit", []any{e, err}, []any{nil, errBoom})
+	m, err := myErrNil()
+	expect("myErrNil", m == nil && err == nil, true)
+	a, b, err := anyPair()
+	expect("anyPair", []any{a, b, err}, []any{nil, nil, nil})
+	a, b, err = anyPairErr()
+	expect("anyPairErr", []any{a, b, err}, []any{nil, nil, errBoom})
+	n, err := useAny(false)
+	expect("useAny ok", []any{n, err}, []any{43, nil})
+	n, err = useAny(true)
+	expect("useAny fail", []any{n, err}, []any{0, errBoom})
+	ge, err := zGenErr[error](true, errBoom)
+	expect("zGenErr", []any{ge, err}, []any{nil, errBoom})
+
+	p, err := paramShadow(4, false)
+	expect("paramShadow ok", []any{p, err}, []any{Point{4, 4}, nil})
+	p, err = paramShadow(4, true)
+	expect("paramShadow fail", []any{p, err}, []any{Point{}, errBoom})
+	t, err := localShadow(true)
+	expect("localShadow fail", []any{t.IsZero(), err}, []any{true, errBoom})
+	t, err = localShadow(false)
+	expect("localShadow ok", []any{t.Equal(epoch()), err}, []any{true, nil})
+	d, err := anonShadow(true)
+	expect("anonShadow", []any{d.D, err}, []any{time.Duration(0), errBoom})
+	sb, p, err := closureShadow(true)
+	expect("closureShadow", []any{sb.Len(), p, err}, []any{0, Point{}, errBoom})
+
+	if fails == 0 {
+		fmt.Println("DONE")
+	}
+}
+
+func three() struct{ D time.Duration } { return struct{ D time.Duration }{3} }

@@ -271,6 +271,7 @@ Measured with the o200k tokenizer as a proxy:
 - `?` is not allowed in `for` headers, in `else if` conditions, or on the right of `&&`/`||`, because it would change evaluation order there. qgo reports this explicitly.
 - `?` functions cannot have named results, since the `error` result is implicit.
 - `?` is not supported in cgo files.
+- `nil` cannot be redeclared in QuillGo files, because the generated checks compare against it.
 - Port only converts files for the current GOOS/GOARCH. Run it with other `GOOS`/`GOARCH` values to convert platform-specific files.
 - A plain `go` run outside qgo does not see `.qgo` files. Nested `go` calls inside `qgo test`/`qgo run` do: qgo passes the overlay via `GOFLAGS`, and if a tested package imports `os/exec`, it transpiles every qgo package of the module first.
 - The LSP does not yet support semanticTokens, codeAction or codeLens on qgo files.
