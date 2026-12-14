@@ -1,6 +1,6 @@
 ---
 name: quillgo
-description: Write, edit and check QuillGo code (.qgo files, or .go files with //go:build qgo): Go plus the ? error-propagation operator. Use whenever a repo contains .qgo files or `qgo` commands.
+description: "Write, edit and check QuillGo code (.qgo files, or .go files with //go:build qgo): Go plus the ? error-propagation operator. Use whenever a repo contains .qgo files or `qgo` commands."
 ---
 
 # QuillGo (.qgo) = Go + `?`
