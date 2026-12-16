@@ -11,3 +11,5 @@ eslint.config.mjs
 jsconfig.json
 go.mod
 release.sh
+syntaxes/upstream/**
+syntaxes/build-grammar.js
